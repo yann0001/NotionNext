@@ -35,6 +35,7 @@ import InfoCard from './components/InfoCard'
 import JumpToTopButton from './components/JumpToTopButton'
 import NavPostList from './components/NavPostList'
 import PageNavDrawer from './components/PageNavDrawer'
+import ArticleList from './components/ArticleList'
 import RevolverMaps from './components/RevolverMaps'
 import TagItemMini from './components/TagItemMini'
 import CONFIG from './config'
@@ -286,17 +287,17 @@ const LayoutIndex = props => {
     }
   }, [index, hasRedirected]) // 将 hasRedirected 作为依赖确保状态变更时更新
 
-  return null // 不渲染任何内容
+  // 首次响应包含可访问的文章链接，保留原有的首页跳转。
+  return <ArticleList posts={props.latestPosts} title={props.siteInfo?.title} />
 }
 
 /**
- * 文章列表 无
- * 全靠页面导航
+ * 分类、标签和分页的正文列表
  * @param {*} props
  * @returns
  */
 const LayoutPostList = props => {
-  return <></>
+  return <ArticleList {...props} title={props.tag || props.category} />
 }
 
 /**
@@ -400,7 +401,27 @@ const LayoutSlug = props => {
  * @returns
  */
 const LayoutSearch = props => {
-  return <></>
+  const { locale } = useGlobal()
+  return (
+    <>
+      <form action='/search' method='get' className='flex gap-3 pt-12' role='search'>
+        <input
+          key={props.keyword}
+          type='search'
+          name='s'
+          defaultValue={props.keyword || ''}
+          aria-label={locale.NAV.SEARCH}
+          className='min-w-0 flex-1 rounded border bg-transparent p-2'
+        />
+        <button type='submit'>{locale.NAV.SEARCH}</button>
+      </form>
+      {props.keyword ? (
+        <ArticleList {...props} title={props.keyword} />
+      ) : (
+        <ArticleList posts={props.latestPosts} title={locale.COMMON.LATEST_POSTS} />
+      )}
+    </>
+  )
 }
 
 /**
@@ -482,9 +503,9 @@ const LayoutCategoryIndex = props => {
             return (
               <SmartLink
                 key={category.name}
-                href={`/category/${category.name}`}
+                href={`/category/${encodeURIComponent(category.name)}`}
                 passHref
-                legacyBehavior>
+              >
                 <div
                   className={
                     'hover:text-black dark:hover:text-white dark:text-gray-300 dark:hover:bg-gray-600 px-5 cursor-pointer py-2 hover:bg-gray-100'

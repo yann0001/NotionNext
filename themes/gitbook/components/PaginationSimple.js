@@ -2,53 +2,36 @@ import SmartLink from '@/components/SmartLink'
 import { useRouter } from 'next/router'
 import { useGlobal } from '@/lib/global'
 
-/**
- * 简易翻页插件
- * @param page 当前页码
- * @param totalPage 是否有下一页
- * @returns {JSX.Element}
- * @constructor
- */
-const PaginationSimple = ({ page, totalPage }) => {
+export default function PaginationSimple({ page, totalPage }) {
   const { locale } = useGlobal()
   const router = useRouter()
-  const currentPage = +page
-  const showNext = currentPage < totalPage
-  const pagePrefix = router.asPath.replace(/\/page\/[1-9]\d*/, '').replace(/\/$/, '')
+  const current = Number(page)
+  const base = router.asPath
+    .split(/[?#]/)[0]
+    .replace(/\/$/, '')
+    .replace(/\/page\/[1-9]\d*$/, '')
+  const href = number => (number === 1 ? base || '/' : `${base}/page/${number}`)
 
   return (
-    <div className="my-10 flex justify-between font-medium text-black dark:text-gray-100 space-x-2">
-      <SmartLink
-        href={{
-          pathname:
-            currentPage === 2
-              ? `${pagePrefix}/`
-              : `${pagePrefix}/page/${currentPage - 1}`,
-          query: router.query.s ? { s: router.query.s } : {}
-        }}
-        passHref
-        rel="prev"
-        className={`${
-          currentPage === 1 ? 'invisible' : 'block'
-        } text-center w-full duration-200 px-4 py-2 hover:border-green-500 border-b-2 hover:font-bold`}>
-        ←{locale.PAGINATION.PREV}
-
-      </SmartLink>
-      <SmartLink
-        href={{
-          pathname: `${pagePrefix}/page/${currentPage + 1}`,
-          query: router.query.s ? { s: router.query.s } : {}
-        }}
-        passHref
-        rel="next"
-        className={`${
-          +showNext ? 'block' : 'invisible'
-        } text-center w-full duration-200 px-4 py-2 hover:border-green-500 border-b-2 hover:font-bold`}>
-
-        {locale.PAGINATION.NEXT}→
-      </SmartLink>
-    </div>
+    <nav className='my-10 flex justify-between font-medium text-black dark:text-gray-100'>
+      {current > 1 && (
+        <SmartLink
+          rel='prev'
+          href={href(current - 1)}
+          className='py-2 hover:underline'
+        >
+          ←{locale.PAGINATION.PREV}
+        </SmartLink>
+      )}
+      {current < totalPage && (
+        <SmartLink
+          rel='next'
+          href={href(current + 1)}
+          className='ml-auto py-2 hover:underline'
+        >
+          {locale.PAGINATION.NEXT}→
+        </SmartLink>
+      )}
+    </nav>
   )
 }
-
-export default PaginationSimple

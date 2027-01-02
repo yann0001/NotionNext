@@ -17,6 +17,15 @@ const LayoutLoading = () => (
 const EmptyBaseLayout = ({ children }) => <>{children}</>
 const EmptyPageLayout = () => null
 
+// 先注册常用布局，让 Next 在首次服务端渲染前预加载，避免首篇文章只有占位符。
+const GitBookBase = dynamic(() => import('./gitbook').then(m => m.LayoutBase))
+const GitBookPage = dynamic(() =>
+  import('./gitbook').then(mod => function GitBookPage(props) {
+    const Layout = getThemeExport(mod, props.layoutName) || mod.LayoutSlug
+    return <Layout {...props} />
+  })
+)
+
 const IndexLayoutLoading = () => (
   <div className='pt-10 md:pt-18 w-full bg-[#f6f6f1] dark:bg-black'>
     <div className='mx-auto w-full max-w-screen-3xl px-4 py-10 lg:px-0'>
@@ -191,6 +200,7 @@ const getCurrentTheme = (router, fallbackTheme) => {
  */
 export const getBaseLayoutByTheme = theme => {
   const normalizedTheme = normalizeThemeName(theme)
+  if (normalizedTheme === 'gitbook') return GitBookBase
   if (baseLayoutCache.has(normalizedTheme)) {
     return baseLayoutCache.get(normalizedTheme)
   }
@@ -223,6 +233,11 @@ export const useLayoutByTheme = ({ layoutName, theme }) => {
   const router = useRouter()
   const themeQuery = getCurrentTheme(router, theme)
   const cacheKey = `${themeQuery}:${layoutName}`
+
+  if (themeQuery === 'gitbook') {
+    scheduleFixThemeDOM(80)
+    return GitBookPage
+  }
 
   if (layoutByThemeCache.has(cacheKey)) {
     scheduleFixThemeDOM(themeQuery === BLOG.THEME ? 80 : 240)

@@ -1,5 +1,10 @@
 import { render } from '@testing-library/react'
 import SEO, { generateStructuredData } from '@/components/SEO'
+import { useRouter } from 'next/router'
+
+jest.mock('next/router', () => ({
+  useRouter: jest.fn(() => ({ route: '/', pathname: '/', query: {} }))
+}))
 
 jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn()
@@ -29,7 +34,7 @@ const baseSiteConfig = {
   TITLE: 'Example Blog'
 }
 
-const renderSeo = (fontUrl, link = baseSiteConfig.LINK) => {
+const renderSeo = (fontUrl, link = baseSiteConfig.LINK, props = {}) => {
   siteConfig.mockImplementation((key, defaultVal) => {
     if (key === 'FONT_URL') return fontUrl
     if (key === 'LINK') return link
@@ -40,6 +45,7 @@ const renderSeo = (fontUrl, link = baseSiteConfig.LINK) => {
 
   return render(
     <SEO
+      {...props}
       siteInfo={{
         title: 'Example Blog',
         description: 'Example description',
@@ -50,6 +56,46 @@ const renderSeo = (fontUrl, link = baseSiteConfig.LINK) => {
     />
   )
 }
+
+describe('canonical URLs on public and excluded pages', () => {
+  const id = '1663459e-7dca-80ab-88d5-fb9f9ca474a6'
+  const post = { id, title: 'NLP', type: 'page', status: 'Published' }
+  function onRoute(route, props = {}) {
+    useRouter.mockReturnValueOnce({ route, pathname: route, query: { pvs: 25, msg: 'error' } })
+    return renderSeo('', baseSiteConfig.LINK, props).container
+  }
+
+  it.each([
+    ['/', {}, ''],
+    ['/[prefix]', { post }, '/' + id.replace(/-/g, '')],
+    ['/[prefix]', { post: { ...post, type: 'collection_view_page' } }, '/' + id.replace(/-/g, '')],
+    ['/[prefix]', { post: { ...post, type: 'Post', slug: 'article/abc' } }, '/article/abc'],
+    ['/[prefix]/[slug]', { post: { ...post, slug: 'article/a b' } }, '/article/a%20b'],
+    ['/tag/[tag]/page/[page]', { tag: 'tech', page: '2' }, '/tag/tech/page/2'],
+    ['/tag/[tag]/page/[page]', { tag: 'C#', page: '2' }, '/tag/C%23/page/2'],
+    ['/category/[category]', { category: 'A/B' }, '/category/A%2FB'],
+    ['/category/[category]/page/[page]', { category: 'hi', page: '3' }, '/category/hi/page/3'],
+    ['/category/[category]/page/[page]', { category: 'hi', page: '1' }, '/category/hi'],
+    ['/search/[keyword]/page/[page]', { keyword: 'test', page: '2' }, '/search/test/page/2']
+  ])('matches the public URL on %s', (route, props, path) => {
+    const { LINK } = baseSiteConfig
+    const node = onRoute(route, props)
+    expect(node.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(LINK + path)
+    expect(node.querySelector('meta[property="og:url"]').content).toBe(LINK + path)
+    expect(node.querySelector('meta[name="robots"]').content).not.toContain('noindex')
+  })
+
+  it.each([
+    ['/404', {}],
+    ['/auth/result', {}],
+    ['/[prefix]', { post: { ...post, password: 'locked' } }],
+    ['/[prefix]', { post: { ...post, status: 'Invisible', slug: 'old' } }]
+  ])('does not advertise excluded content as the homepage on %s', (route, props) => {
+    const node = onRoute(route, props)
+    expect(node.querySelector('link[rel="canonical"]')).toBeNull()
+    expect(node.querySelector('meta[name="robots"]').content).toContain('noindex')
+  })
+})
 
 describe('Bing site ownership', () => {
   it('only renders the public verification tag for the configured origin', () => {

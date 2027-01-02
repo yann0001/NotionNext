@@ -13,21 +13,18 @@ const Search = props => {
   const { posts } = props
 
   const router = useRouter()
-  const keyword = router?.query?.s
-
-  let filteredPosts
-  // 静态过滤
-  if (keyword) {
-    filteredPosts = posts.filter(post => {
-      const tagContent = post?.tags ? post?.tags.join(' ') : ''
-      const categoryContent = post.category ? post.category.join(' ') : ''
-      const searchContent =
-        post.title + post.summary + tagContent + categoryContent
-      return searchContent.toLowerCase().includes(keyword.toLowerCase())
-    })
-  } else {
-    filteredPosts = []
-  }
+  const query = router?.query?.s
+  const keyword = (Array.isArray(query) ? query[0] : query)?.trim() || ''
+  const term = keyword.toLowerCase()
+  const filteredPosts = term
+    ? (posts || []).filter(post =>
+        [post.title, post.summary, post.tags, post.category]
+          .flat()
+          .join(' ')
+          .toLowerCase()
+          .includes(term)
+      )
+    : []
 
   props = {
     ...props,
@@ -52,6 +49,7 @@ export async function getStaticProps({ locale }) {
   props.posts = allPages?.filter(
     page => page.type === 'Post' && page.status === 'Published'
   )
+  delete props.allPages
   return {
     props,
     revalidate: process.env.EXPORT

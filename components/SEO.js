@@ -1,4 +1,5 @@
 import { pageTitle } from '@/lib/utils/pageTitle'
+import { canonicalPostPath } from '@/lib/utils/postPath'
 import bingMeta from '@/conf/bing-meta.json'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
@@ -21,8 +22,7 @@ const SEO = props => {
     siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')
-  let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
-  let image
+  const base = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
   const router = useRouter()
   const meta = getSEOMeta(props, router, useGlobal()?.locale)
   const webFontUrl = siteConfig('FONT_URL')
@@ -62,10 +62,11 @@ const SEO = props => {
   if (post?.tags && post?.tags?.length > 0) {
     keywords = post?.tags?.join(',')
   }
-  if (meta) {
-    url = createSiteUrl(url, meta.slug) || url
-    image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
-  }
+  const noIndex =
+    ['/404', '/_error', '/auth', '/auth/result'].includes(router.route) ||
+    Boolean(post?.password || post?.noindex || post?.status === 'Invisible')
+  const url = noIndex || meta.slug == null ? null : createSiteUrl(base, meta.slug)
+  const image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
   const TITLE = siteConfig('TITLE')
   const title = meta?.title || TITLE
   const description = meta?.description || `${siteInfo?.description}`
@@ -136,7 +137,14 @@ const SEO = props => {
         name='viewport'
         content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0'
       />
-      <meta name='robots' content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1' />
+      <meta
+        name='robots'
+        content={
+          noIndex
+            ? 'noindex, follow'
+            : 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+        }
+      />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />
@@ -169,7 +177,7 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <link rel='canonical' href={url} />
+      {url && <link rel='canonical' href={url} />}
       <meta name='keywords' content={keywords} />
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />
@@ -183,7 +191,7 @@ const SEO = props => {
       <meta property='og:locale' content={lang} />
       <meta property='og:title' content={title} />
       <meta property='og:description' content={description} />
-      <meta property='og:url' content={url} />
+      {url && <meta property='og:url' content={url} />}
       <meta property='og:image' content={image} />
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
@@ -245,14 +253,16 @@ const SEO = props => {
       )}
 
       {/* 结构化数据 */}
-      <script
-        type='application/ld+json'
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, url, image, AUTHOR, LINK)
-          )
-        }}
-      />
+      {url && (
+        <script
+          type='application/ld+json'
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(
+              generateStructuredData(meta, siteInfo, url, image, AUTHOR, LINK)
+            )
+          }}
+        />
+      )}
 
       {/* DNS预取和预连接 */}
       {hasGoogleFontsUrl && (
@@ -385,7 +395,8 @@ const getIsoTime = value => {
  */
 const getSEOMeta = (props, router, locale) => {
   const { post, siteInfo, tag, category, page } = props
-  const keyword = router?.query?.s
+  const keyword = props.keyword || router?.query?.s
+  const pagination = Number(page) > 1 ? '/page/' + page : ''
 
   const TITLE = siteConfig('TITLE')
   switch (router.route) {
@@ -410,22 +421,15 @@ const getSEOMeta = (props, router, locale) => {
         title: `${page} | Page | ${siteInfo?.title}`,
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
-        slug: 'page/' + page,
+        slug: Number(page) === 1 ? '' : 'page/' + page,
         type: 'website'
       }
     case '/category/[category]':
-      return {
-        title: `${category} | ${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
-        description: `${siteInfo?.description}`,
-        slug: 'category/' + category,
-        image: `${siteInfo?.pageCover}`,
-        type: 'website'
-      }
     case '/category/[category]/page/[page]':
       return {
         title: `${category} | ${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
         description: `${siteInfo?.description}`,
-        slug: 'category/' + category,
+        slug: 'category/' + encodeURIComponent(category) + pagination,
         image: `${siteInfo?.pageCover}`,
         type: 'website'
       }
@@ -435,7 +439,7 @@ const getSEOMeta = (props, router, locale) => {
         title: `${tag} | ${locale.COMMON.TAGS} | ${siteInfo?.title}`,
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
-        slug: 'tag/' + tag,
+        slug: 'tag/' + encodeURIComponent(tag) + pagination,
         type: 'website'
       }
     case '/search':
@@ -452,7 +456,7 @@ const getSEOMeta = (props, router, locale) => {
         title: `${keyword || ''}${keyword ? ' | ' : ''}${locale.NAV.SEARCH} | ${siteInfo?.title}`,
         description: TITLE,
         image: `${siteInfo?.pageCover}`,
-        slug: 'search/' + (keyword || ''),
+        slug: 'search/' + encodeURIComponent(keyword || '') + pagination,
         type: 'website'
       }
     case '/404':
@@ -486,7 +490,7 @@ const getSEOMeta = (props, router, locale) => {
           : `${siteInfo?.title} | loading`,
         description: post?.summary,
         type: post?.type,
-        slug: post?.slug,
+        slug: canonicalPostPath(post),
         image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
         category,
         tags: post?.tags,

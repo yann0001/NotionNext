@@ -6,6 +6,31 @@ import {
 
 describe('replaceBlogLink', () => {
   it.each([
+    [
+      'https://github.com/XiaoMi/mone?tab=readme-ov-file',
+      'https://github.com/wodiwudi/mone/blob/0dd694fb684fb3ddcf4892f1458c86612a12892e/README.md'
+    ],
+    [
+      'https://cloud.tencent.com/developer/tools/blog-entry?target=https%3A%2F%2Fgithub.com%2Fdocker%2Fcompose%2Freleases&source=article&objectId=1942706',
+      'https://github.com/docker/compose/releases'
+    ],
+    [
+      'https://cloud.tencent.com/developer/tools/blog-entry?target=https%3A%2F%2Fwww.runoob.com%2Fdocker%2Fdocker-compose.html&source=article&objectId=1942706',
+      'https://www.runoob.com/docker/docker-compose.html'
+    ],
+    [
+      'https://github.com/bmadcode/BMAD-METHOD/blob/main/bmad-core/user-guide.md',
+      'https://github.com/bmad-code-org/BMAD-METHOD/blob/e60af8f6cf7b03f8996cc05c224a1498e098e6b7/bmad-core/user-guide.md'
+    ],
+    ['https://github.com/davidkimai', 'https://github.com/jasontang-ai'],
+    [
+      'https://github.com/rxaviers/promise-pool',
+      'https://github.com/vilicvane/promise-pool'
+    ],
+    [
+      'https://bluebirdjs.com/docs/api-reference.html',
+      'https://github.com/petkaantonov/bluebird/blob/master/docs/docs/api-reference.md'
+    ],
     ['https://github.com/wang1223440313', 'https://github.com/yann0001'],
     ['http://github.com/wang1223440313', 'https://github.com/yann0001'],
     [
@@ -40,6 +65,17 @@ describe('replaceBlogLink', () => {
   })
 
   it.each([
+    ['https://www.typeorm.org/transactions', 'typeorm.io'],
+    ['https://typeorm.bootcss.com/find-options', 'typeorm.io'],
+    [
+      'https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf',
+      'www.comp.nus.edu.sg'
+    ],
+    [
+      'https://onecompiler.com/questions/3sse5cz2w/how-to-disable-freemarker-templates-in-spring-boot',
+      'docs.spring.io'
+    ],
+    ['https://nestjs.inode.club/', 'docs.nestjs.com'],
     [
       'https://pesktop.com/zh/windows/virtual_audio_cable',
       'vac.muzychenko.net'
@@ -71,6 +107,10 @@ describe('replaceBlogLink', () => {
   })
 
   it.each([
+    'https://github.com/G33kzD3n/Catalogue',
+    'https://5x6nfnwb-3000.asse.devtunnels.ms/',
+    'https://www.cmrsilo.top/',
+    'www.cmrsilo.top/',
     'http://requirements.md/',
     'http://design.md/',
     'http://tasks.md/',

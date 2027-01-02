@@ -117,7 +117,7 @@ const NotionPage = ({ post, className }) => {
       className={`mx-auto overflow-hidden ${className || ''}`}>
       <NotionRenderer
         recordMap={post?.blockMap}
-        mapPageUrl={mapPageUrl}
+        mapPageUrl={id => post?.friendLinks?.[id] || mapPageUrl(id)}
         mapImageUrl={mapImgUrl}
         components={{
           Code,

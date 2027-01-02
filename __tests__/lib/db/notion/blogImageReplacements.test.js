@@ -1,6 +1,27 @@
 import { repairBlogImages } from '@/lib/db/notion/blogImageReplacements'
 
 describe('repairBlogImages', () => {
+  it('restores only the exact missing URL diagram and preserves its caption', () => {
+    const original = 'https://s3.mdedit.online/blog/image-20200412171942421.png'
+    const image = {
+      type: 'image',
+      properties: { source: [[original]], caption: [['URL']] },
+      format: { display_source: original }
+    }
+    repairBlogImages(image)
+    repairBlogImages(image)
+    const source = image.properties.source[0][0]
+    expect(source).toMatch(
+      /^https:\/\/helloworldnet\.staticone\.net\/legacy-blog-images\/.+\.png$/
+    )
+    expect(image.format.display_source).toBe(source)
+    expect(image.properties.caption).toEqual([['URL']])
+    const other = original + '?version=next'
+    image.properties.source = [[other]]
+    repairBlogImages(image)
+    expect(image.properties.source).toEqual([[other]])
+  })
+
   it('updates broken bookmark previews while retaining the original content', () => {
     const properties = {
       title: [['NestJS']],
@@ -88,6 +109,44 @@ describe('repairBlogImages', () => {
       href: 'https://ai.google.dev/gemini-api/docs/pricing',
       title: 'Pricing'
     })
+  })
+
+  it('repairs both uses of the same logo and retains working cover images', () => {
+    const old = 'https://www.digit77.com/lib/img/logo.svg'
+    const fixed = 'https://www.digit77.com/images/logo-s.png'
+    const format = { bookmark_icon: old, bookmark_cover: old }
+    repairBlogImages({ type: 'bookmark', format })
+    expect(format).toEqual({ bookmark_icon: fixed, bookmark_cover: fixed })
+    format.bookmark_icon = 'https://docs.docker.com/favicons/docs@2x.ico'
+    repairBlogImages({ type: 'bookmark', format })
+    expect(format).toEqual({
+      bookmark_icon: 'https://docs.docker.com/assets/images/favicon-48x48.png',
+      bookmark_cover: fixed
+    })
+  })
+
+  it('matches the exact shared card title and preserves the linked page', () => {
+    const href = 'https://agentskills.io/home'
+    const api =
+      'https://agent-skills.mintlify.app/mintlify-assets/_next/image?url='
+    const stale = {
+      href,
+      thumbnail_url:
+        api + encodeURIComponent('/_mintlify/api/og?title=Overview')
+    }
+    const other =
+      api + encodeURIComponent('/_mintlify/api/og?title=Overview%20of%20tools')
+    const current = { href, thumbnail_url: other }
+    repairBlogImages({
+      properties: {
+        title: [
+          ['a', [['lm', stale]]],
+          ['b', [['lm', current]]]
+        ]
+      }
+    })
+    expect(stale).toEqual({ href })
+    expect(current).toEqual({ href, thumbnail_url: other })
   })
 
   it('preserves unrelated, malformed and temporarily inaccessible URLs', () => {

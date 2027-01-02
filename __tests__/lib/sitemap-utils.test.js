@@ -89,6 +89,21 @@ describe('sitemap-utils', () => {
         })
       ).toBeNull()
     })
+
+    it('encodes article titles once, including spaces, quotes and Unicode', () => {
+      const slug = 'article/中 a"%20b'
+      const url = buildSitemapLoc({ baseUrl, slug })
+      expect(url).toBe('https://example.com/article/%E4%B8%AD%20a%22%20b')
+      expect(buildSitemapLoc({ baseUrl, slug: url })).toBe(url)
+    })
+
+    it.each([
+      'http://example.com/post',
+      'https://example.com:8080/post',
+      'https://user@example.com/post'
+    ])('rejects a different origin or user info in %s', slug => {
+      expect(buildSitemapLoc({ baseUrl, slug })).toBeNull()
+    })
   })
 
   describe('createSiteUrl', () => {

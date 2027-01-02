@@ -1,6 +1,6 @@
 import BLOG from '@/blog.config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
-import { generateRss, shouldGenerateRssForLocale } from '@/lib/utils/rss'
+import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { Feed } from 'feed'
 
 /**
@@ -26,7 +26,6 @@ function isCacheFresh() {
  */
 async function generateRssContent() {
   const locale = BLOG.LANG
-  const defaultLocale = BLOG.LANG
   const pageId = BLOG.NOTION_PAGE_ID
 
   // Parse the first (default) page ID for data fetching
@@ -58,7 +57,7 @@ async function generateRssContent() {
 
   const TITLE = siteInfo?.title || BLOG.AUTHOR
   const DESCRIPTION = siteInfo?.description || BLOG.BIO
-  const LINK = siteInfo?.link || BLOG.LINK
+  const LINK = normalizeSiteUrl(siteInfo?.link || BLOG.LINK)
   const AUTHOR = NOTION_CONFIG?.AUTHOR || BLOG.AUTHOR
   const LANG = NOTION_CONFIG?.LANG || BLOG.LANG
   const year = new Date().getFullYear()
@@ -77,9 +76,11 @@ async function generateRssContent() {
   })
 
   for (const post of latestPosts) {
+    const link = post.slug && createSiteUrl(LINK, post.slug)
+    if (!link) continue
     feed.addItem({
       title: post.title,
-      link: `${LINK}/${post.slug}`,
+      link,
       description: post.summary || '',
       date: new Date(post?.publishDay || post?.publishDate || Date.now())
     })

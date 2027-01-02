@@ -1,8 +1,10 @@
 import fs from 'fs'
+import { Feed } from 'feed'
 import { generateRss, shouldGenerateRssForLocale } from '@/lib/utils/rss'
-import { getPostBlocks } from '@/lib/db/SiteDataApi'
+import { fetchGlobalAllData, getPostBlocks } from '@/lib/db/SiteDataApi'
 import { formatNotionBlock } from '@/lib/db/notion/getPostBlocks'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
+import rssHandler from '@/pages/api/rss'
 
 const addItemMock = jest.fn()
 const rss2Mock = jest.fn(() => '<rss>ok</rss>')
@@ -31,6 +33,7 @@ jest.mock('@/components/NotionPage', () => ({
 }))
 
 jest.mock('@/lib/db/SiteDataApi', () => ({
+  fetchGlobalAllData: jest.fn(),
   getPostBlocks: jest.fn()
 }))
 
@@ -54,6 +57,47 @@ describe('generateRss', () => {
 
   afterEach(() => {
     jest.restoreAllMocks()
+  })
+
+  it('normalizes site, subpath and article links in static feeds', async () => {
+    await generateRss({
+      NOTION_CONFIG: { SUB_PATH: '/blog', RSS_FULL_CONTENT: 'false' },
+      siteInfo: { link: 'https://example.com/' },
+      latestPosts: [
+        { slug: '/article/hello', publishDay: '2026-08-25' },
+        { slug: 'https://other.example/article/outside' }
+      ]
+    })
+
+    expect(Feed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        link: 'https://example.com/blog',
+        favicon: 'https://example.com/favicon.png'
+      })
+    )
+    expect(addItemMock).toHaveBeenCalledTimes(1)
+    expect(addItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({ link: 'https://example.com/article/hello' })
+    )
+  })
+
+  it('normalizes article links in the RSS API', async () => {
+    fetchGlobalAllData.mockResolvedValue({
+      siteInfo: { link: 'https://example.com/' },
+      allPages: [{ slug: '/article/hello', type: 'Post', status: 'Published' }]
+    })
+    const res = {
+      setHeader: jest.fn(),
+      status: jest.fn().mockReturnThis(),
+      send: jest.fn()
+    }
+
+    await rssHandler({ method: 'GET', query: {} }, res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(addItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({ link: 'https://example.com/article/hello' })
+    )
   })
 
   it('adapts and formats blockMap before rendering RSS content', async () => {

@@ -1,0 +1,33 @@
+name: Personal site health
+
+on:
+  schedule:
+    # 北京时间每日 06:47，避开基金估值更新和博客推送。
+    - cron: '47 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blog-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'yann0001/NotionNext' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /cloudflare/blog-assets/manifest.json
+            /scripts/blog_health.py
+            /scripts/test_blog_health.py
+          sparse-checkout-cone-mode: false
+      - name: Run offline checks
+        run: python3 -B -m unittest discover -s scripts -p test_blog_health.py
+      - name: Check public endpoints
+        run: python3 -B scripts/blog_health.py

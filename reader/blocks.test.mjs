@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
+import { parseFragment } from 'parse5'
 import { renderBlocks } from './blocks.mjs'
 
 function tree() {
@@ -46,8 +47,43 @@ test('preserves code and list nesting, indexes headings and omits unrelated bloc
     html.includes('<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul>')
   )
   assert.ok(html.includes('<code>  a\n\t&lt;/code&gt;\n</code>'))
-  assert.ok(html.includes('<details><summary>查看 Mermaid 源码</summary>'))
+  assert.ok(html.includes('<details open><summary>MERMAID · 1 line</summary>'))
+  assert.equal(html.match(/class="code-box"/g).length, 2)
+  assert.equal(html.match(/class="view-code"/g).length, 2)
   assert.ok(!html.includes('unrelated'))
+})
+
+test('renders escaped source verbatim in open panels and highlights Java only', async () => {
+  const { add, page, post } = tree()
+  const source = '\tpublic int n = 42; // <script>\r\nString s = "</code>&";\n'
+  for (const language of ['Java', 'Mermaid', '</summary><script>']) {
+    add('code', page, undefined, {
+      properties: {
+        language: [[language]],
+        title: [[source.slice(0, 3)], [source.slice(3)]]
+      }
+    })
+  }
+  const { html } = await renderBlocks(post)
+  assert.ok(html.includes('<summary>JAVA · 3 lines</summary>'))
+  assert.doesNotMatch(html, /<script>/)
+  for (const type of ['key', 'comment', 'string', 'number']) {
+    assert.ok(html.includes(`class="tok-${type}"`))
+  }
+  const content = node => node.value ?? node.childNodes.map(content).join('')
+  const boxes = parseFragment(html).childNodes
+  assert.equal(boxes.length, 3)
+  for (const [i, box] of boxes.entries()) {
+    const [details, button] = box.childNodes
+    assert.ok(details.attrs.some(attr => attr.name === 'open'))
+    assert.equal(content(button), '在侧栏查看')
+    const code = details.childNodes[1].childNodes[0]
+    assert.equal(content(code), source)
+    assert.equal(
+      code.childNodes.some(n => n.tagName === 'span'),
+      i === 0
+    )
+  }
 })
 
 test('escapes rich text, accepts only ordinary references, drops tracking and credentials', async () => {

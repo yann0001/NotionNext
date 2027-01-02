@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { build } from './build.mjs'
 import { address, origin, picture, selection } from './source.mjs'
@@ -64,7 +66,17 @@ test('reads only selected public blocks and keeps indexing on the original site'
     const html = files.get(path)
     assert.ok(html.includes(`rel="canonical" href="${canonical}"`))
     assert.match(html, /name="robots" content="noindex/)
-    assert.doesNotMatch(html, /__NEXT_DATA__|private-fixture|<script/i)
+    assert.doesNotMatch(html, /__NEXT_DATA__|private-fixture|<script src/i)
+    for (const [tag, file] of [
+      ['script', 'enhance.js'],
+      ['style', 'style.css']
+    ]) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8')
+      const hash = createHash('sha256').update(source).digest('base64')
+      assert.ok(html.includes('sha256-' + hash))
+      assert.ok(html.includes(`<${tag}>${source}</${tag}>`))
+      assert.equal(html.split(`<${tag}>`).length, 2)
+    }
   }
   for (const { slug } of selection) {
     assert.ok(files.get('index.html').includes('Title ' + slug))

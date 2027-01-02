@@ -71,7 +71,50 @@ export function readSitemap(response) {
 const restricted = value =>
   /(?:^|[,\s:])(noindex|none)(?:[,\s]|$)/i.test(value || '')
 
-export function publicPost(item, response) {
+// Navigation is a public index only. Never follow links to fetch other posts.
+function navigation(rows, sitemap) {
+  if (!Array.isArray(rows) || !(sitemap instanceof Set)) return []
+  const result = []
+  const seen = new Set()
+  for (const row of rows) {
+    if (
+      typeof row?.title !== 'string' ||
+      !row.title.trim() ||
+      typeof row.href !== 'string' ||
+      !/^\/article\/[\p{Script=Han}A-Za-z0-9_@".， -]+$/u.test(row.href) ||
+      /wxyaonline\.top/i.test(row.href) ||
+      row.hidden ||
+      row.private ||
+      row.password ||
+      row.lock ||
+      row.encrypted ||
+      row.noindex ||
+      row.isLocked ||
+      row.isEncrypted ||
+      (row.status != null && row.status !== 'Published') ||
+      (row.type != null && row.type !== 'Post')
+    )
+      continue
+    // Input slugs are plain text. Encode exactly once, as in the sitemap.
+    const url = new URL(row.href, origin)
+    if (
+      !url.pathname.startsWith('/article/') ||
+      url.pathname === '/article/' ||
+      !sitemap.has(url.href) ||
+      seen.has(url.pathname)
+    )
+      continue
+    seen.add(url.pathname)
+    result.push({
+      title: row.title.trim(),
+      category: typeof row.category === 'string' ? row.category.trim() : '',
+      href: url.pathname
+    })
+  }
+  return result
+}
+
+export function publicPost(item, response, sitemap) {
   if (
     [301, 302, 307, 308, 401, 403, 404, 410].includes(response.status) ||
     restricted(response.robots)
@@ -130,6 +173,7 @@ export function publicPost(item, response) {
     post.blockMap?.block?.[post.id]?.value?.type !== 'page'
   )
     return null
+  post.navigation = navigation(props.allNavPages, sitemap)
   return post
 }
 

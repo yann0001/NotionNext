@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   address,
-  fingerprint,
   get,
   origin,
   picture,
@@ -21,7 +20,7 @@ export async function build(request = get) {
   for (const item of selection) {
     const url = address(item)
     try {
-      const post = sitemap.has(url) && publicPost(item, request(url))
+      const post = sitemap.has(url) && publicPost(item, request(url), sitemap)
       if (!post) {
         console.log('Skipping non-public post:', item.slug)
         continue
@@ -38,6 +37,7 @@ export async function build(request = get) {
         images,
         title: post.title,
         category: post.category,
+        navigation: post.navigation,
         date: new Date(post.lastEditedDate).toISOString().slice(0, 10),
         minutes: Math.max(1, Number.parseInt(post.readTime, 10) || 1)
       })
@@ -49,17 +49,15 @@ export async function build(request = get) {
   }
   if (failures === selection.length)
     throw new Error('All article requests failed')
-  const css = await readFile(new URL('style.css', import.meta.url))
+  const read = name => readFile(new URL(name, import.meta.url), 'utf8')
   const style = {
-    css: 'reading-' + fingerprint(css) + '.css',
+    css: await read('style.css'),
+    js: await read('enhance.js'),
     sync: new Date()
       .toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })
       .slice(0, 16)
   }
-  const files = new Map([
-    [style.css, css],
-    ['index.html', indexPage(entries, style)]
-  ])
+  const files = new Map([['index.html', indexPage(entries, style)]])
   for (const p of entries) {
     files.set(p.slug + '/index.html', articlePage(p, entries, style))
     for (const [file, body] of p.images) files.set(p.slug + '/' + file, body)

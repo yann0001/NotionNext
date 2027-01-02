@@ -60,12 +60,35 @@ function rich(spans) {
     .join('')
 }
 
-function codeBlock(block, spans) {
-  const pre = `<pre tabindex="0"><code>${escape(text(spans))}</code></pre>`
-  if (block.properties?.language?.[0]?.[0] === 'Mermaid') {
-    return `<details><summary>查看 Mermaid 源码</summary>${pre}</details>`
+// 在源代码上分词，再分别转义，避免把源码中的标签或实体当成 HTML。
+const javaTokens =
+  /(?<comment>\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<string>"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|(?<number>\b(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d+)?)[fFdDlL]?\b)|(?<key>\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|false|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|null|package|private|protected|public|return|short|static|super|switch|synchronized|this|throw|throws|true|try|void|volatile|while)\b)/g
+
+function highlightJava(source) {
+  let html = ''
+  let cursor = 0
+  for (const match of source.matchAll(javaTokens)) {
+    const kind = Object.keys(match.groups).find(
+      key => match.groups[key] !== undefined
+    )
+    html += escape(source.slice(cursor, match.index))
+    html += `<span class="tok-${kind}">${escape(match[0])}</span>`
+    cursor = match.index + match[0].length
   }
-  return pre
+  return html + escape(source.slice(cursor))
+}
+
+function codeBlock(block, spans) {
+  const language = String(
+    block.properties?.language?.[0]?.[0] || 'Plain Text'
+  ).toUpperCase()
+  const source = text(spans)
+  const lines = source.split(/\r\n?|\n/).length
+  const label = `${escape(language)} · ${lines} ${lines === 1 ? 'line' : 'lines'}`
+  const code = language === 'JAVA' ? highlightJava(source) : escape(source)
+  // 浏览器解析时会把回车归一成换行，显式编码以保留复制时的原始文本。
+  const pre = `<pre tabindex="0"><code>${code.replace(/\r/g, '&#13;')}</code></pre>`
+  return `<div class="code-box"><details open><summary>${label}</summary>${pre}</details><button type="button" class="view-code">在侧栏查看</button></div>`
 }
 
 function picture({ src, width, height, alt }, lazy) {

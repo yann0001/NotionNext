@@ -114,12 +114,14 @@ test('only embeds local images with dimensions and lazy-loads subsequent figures
   const { html } = await renderBlocks(post, async () => image)
   assert.equal(html.match(/loading="lazy"/g).length, 1)
   assert.equal(html.match(/alt="&quot;示意图&quot;"/g).length, 2)
-  await assert.rejects(
-    renderBlocks(post, async () => ({
-      ...image,
-      src: 'https://example.org/a.png'
-    }))
-  )
+  for (const src of [
+    'https://example.org/a.png',
+    'https://example.org/git-flow.svg',
+    '../git-flow.svg',
+    'unreviewed.svg'
+  ]) {
+    await assert.rejects(renderBlocks(post, async () => ({ ...image, src })))
+  }
 })
 
 test('aborts on missing, deleted, private, foreign, duplicated or unsupported blocks', async () => {

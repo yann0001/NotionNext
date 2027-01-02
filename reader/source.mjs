@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { parse } from 'parse5'
+import { localDiagram } from './diagrams.mjs'
 
 export const origin = 'https://notion-next-xi-rouge.vercel.app'
+const gitPostId = '23b3459e-7dca-80af-9787-cd71a6bd821c'
 export const selection = [
-  { slug: 'git-worktrees', id: '23b3459e-7dca-80af-9787-cd71a6bd821c' },
+  { slug: 'git-worktrees', id: gitPostId },
   { slug: 'java-strings', id: 'f673825e-d0dc-4736-8d4c-d7f1683eafed' }
 ]
 export const address = item => origin + '/article/' + item.id
@@ -186,15 +188,14 @@ const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 
 export function picture(block, images, request = get) {
   const source = block.properties?.source?.[0]?.[0]
-  const match =
-    typeof source === 'string' &&
-    /^attachment:([a-f0-9-]+):[\w.-]+\.png$/i.exec(source)
-  if (
-    !match ||
-    !uuid.test(match[1]) ||
-    !uuid.test(block.id) ||
-    images.size >= 8
-  ) {
+  if (typeof source !== 'string' || !uuid.test(block.id) || images.size >= 8)
+    throw new Error('Unsupported illustration')
+  if (block.parent_id === gitPostId) {
+    const diagram = localDiagram(source, images, origin)
+    if (diagram) return diagram
+  }
+  const match = /^attachment:([a-f0-9-]+):[\w.-]+\.png$/i.exec(source)
+  if (!match || !uuid.test(match[1])) {
     throw new Error('Unsupported illustration')
   }
   const url = new URL(

@@ -125,6 +125,69 @@ test('one failed post does not block withdrawal of the other', async () => {
   )
 })
 
+test('Git diagrams use local files for both the normalized and published URLs', async () => {
+  const item = selection.find(p => p.slug === 'git-worktrees')
+  const names = ['git-flow.svg', 'worktree-layout.svg']
+  const ids = [child, 'b1234567-1234-1234-1234-123456789abc']
+  for (const prefix of [
+    '/images/git-worktrees/',
+    origin + '/images/git-worktrees/',
+    'https://yann0001.github.io/NotionNext/git-worktrees/'
+  ]) {
+    const block = {
+      [item.id]: { value: { id: item.id, type: 'page', content: ids } }
+    }
+    for (const [i, id] of ids.entries()) {
+      block[id] = {
+        value: {
+          id,
+          parent_id: item.id,
+          type: 'image',
+          properties: { source: [[prefix + names[i]]] }
+        }
+      }
+    }
+    const files = await build(mockSite(item, { post: { blockMap: { block } } }))
+    const html = files.get(item.slug + '/index.html')
+    const article = html.slice(
+      html.indexOf('<article '),
+      html.indexOf('</article>')
+    )
+    const images = article.match(/<img [^>]+>/g)
+    assert.equal(images.length, 2)
+    assert.doesNotMatch(article, /<svg\b|<img src="https?:/)
+    for (const [i, name] of names.entries()) {
+      const local = readFileSync(
+        new URL('../public/images/git-worktrees/' + name, import.meta.url)
+      )
+      const [, width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(local)
+      assert.deepEqual(files.get(item.slug + '/' + name), local)
+      assert.ok(images[i].includes(`src="${name}"`))
+      assert.ok(images[i].includes(`width="${width}" height="${height}"`))
+      assert.match(images[i], /alt="[^"]+"/)
+    }
+  }
+})
+
+test('only the two approved diagram paths on the Git page can select an SVG', () => {
+  const images = new Map()
+  const prefix = '/images/git-worktrees/'
+  for (const [item, source] of [
+    [selection[0], prefix + '../git-flow.svg'],
+    [selection[0], prefix + 'unreviewed.svg'],
+    [selection[0], 'https://example.org' + prefix + 'git-flow.svg'],
+    [selection[1], prefix + 'git-flow.svg']
+  ]) {
+    const block = {
+      id: child,
+      parent_id: item.id,
+      properties: { source: [[source]] }
+    }
+    assert.throws(() => picture(block, images, assert.fail), /Unsupported/)
+  }
+  assert.equal(images.size, 0)
+})
+
 test('rejects redirected images outside Notion and invalid MIME or magic bytes', () => {
   const block = {
     id: child,

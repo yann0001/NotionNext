@@ -1,3 +1,5 @@
+import { isDiagramFile } from './diagrams.mjs'
+
 const escapes = {
   '&': '&amp;',
   '<': '&lt;',
@@ -93,7 +95,8 @@ function codeBlock(block, spans) {
 
 function picture({ src, width, height, alt }, lazy) {
   if (
-    !/^(?:\.\.?\/)?(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp)$/i.test(src) ||
+    (!isDiagramFile(src) &&
+      !/^(?:\.\.?\/)?(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp)$/i.test(src)) ||
     ![width, height].every(n => Number.isSafeInteger(n) && n > 0)
   ) {
     throw new Error('预期本地图片及其原始尺寸')

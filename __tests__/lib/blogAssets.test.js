@@ -8,6 +8,19 @@ const cdn = 'https://yann-assets.yann-blog.workers.dev'
 const path = '/images/page-cover/nasa_fingerprints_of_water_on_the_sand.jpg'
 const original = 'https://www.notion.so' + path
 
+test.each(['git-flow', 'worktree-layout'])(
+  'Git 插图 %s 使用当前站点的静态路径，不经过 Notion 图片代理',
+  name => {
+    const local = '/images/git-worktrees/' + name + '.svg'
+    const source = 'https://notion-next-xi-rouge.vercel.app' + local
+    const block = { type: 'image', id: 'diagram' }
+    expect(mapImgUrl(source, block)).toBe(local)
+    expect(mapImgUrl(local, block)).toBe(local)
+    expect(mapImgUrl('https://example.org' + local, block)).not.toBe(local)
+    expect(mapImgUrl(source + '?version=2', block)).not.toBe(local)
+  }
+)
+
 test('公共封面可从资源域名回退到原图，重复转换不附加参数', () => {
   for (const url of [path, original, cdn + path]) {
     expect(mapImgUrl(url, { id: 'about' })).toBe(cdn + path)

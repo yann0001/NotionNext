@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="526" viewBox="0 0 800 526" role="img" aria-labelledby="title desc">
+  <title id="title">Git 的本地提交与远程同步</title>
+  <desc id="desc">从远程仓库克隆或抓取到本地仓库。检出分支后，在工作区修改文件，用 add 暂存，再用 commit 提交到本地仓库。用 push 推送提交，用 pull 抓取并整合远程变更。</desc>
+  <defs>
+    <marker id="blue" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M1 1 11 6 1 11Z" fill="#3869bc"/>
+    </marker>
+    <marker id="green" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M1 1 11 6 1 11Z" fill="#108273"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="798" height="524" rx="20" fill="#fff" stroke="#dce3ea" stroke-width="2"/>
+  <g fill="none" stroke-width="3.5" stroke-linecap="round">
+    <g stroke="#3869bc" marker-end="url(#blue)">
+      <path d="M264 75H535"/>
+      <path d="M536 107H265"/>
+      <path d="M113 151V374"/>
+    </g>
+    <g stroke="#108273" marker-end="url(#green)">
+      <path d="M544 150 256 376"/>
+      <path d="M264 435H535"/>
+      <path d="M687 375V152"/>
+    </g>
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-anchor="middle">
+    <g stroke-width="2">
+      <rect x="32" y="32" width="228" height="116" rx="14" fill="#eff5ff" stroke="#8daee5"/>
+      <rect x="540" y="32" width="228" height="116" rx="14" fill="#edf9f6" stroke="#76bdaf"/>
+      <rect x="32" y="378" width="228" height="116" rx="14" fill="#edf9f6" stroke="#76bdaf"/>
+      <rect x="540" y="378" width="228" height="116" rx="14" fill="#fff7e7" stroke="#e9bc6b"/>
+    </g>
+    <g fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke="#285cab" d="M95 85H72a8 8 0 0 1-1-16 12 12 0 0 1 23-2 9 9 0 0 1 1 18Z"/>
+      <g stroke="#107467">
+        <ellipse cx="595" cy="62" rx="16" ry="6"/>
+        <path d="M579 62v22c0 8 32 8 32 0V62m-32 11c0 8 32 8 32 0"/>
+        <path d="M76 433v-28h14l5 6h18v22Zm0-16h37"/>
+      </g>
+      <path stroke="#996318" d="M590 403h28v23h-28Zm-7 8v22h28m-15-22h16m-16 7h10"/>
+    </g>
+    <g font-size="28" font-weight="bold">
+      <text x="173" y="85" fill="#214f95">远程仓库</text>
+      <text x="681" y="85" fill="#095f55">本地仓库</text>
+      <text x="171" y="432" fill="#095f55">工作区</text>
+      <text x="679" y="432" fill="#845211">暂存区</text>
+    </g>
+    <g font-size="21" fill="#495c71">
+      <text x="146" y="122">Remote</text>
+      <text x="654" y="122">Repository</text>
+      <text x="146" y="469">Working tree</text>
+      <text x="654" y="469">Index</text>
+    </g>
+    <g fill="#fff">
+      <rect x="16" y="219" width="194" height="88"/>
+      <rect x="283" y="219" width="234" height="88"/>
+      <rect x="590" y="219" width="194" height="88"/>
+    </g>
+    <g font-family="Menlo, Consolas, monospace" font-size="23" font-weight="bold" fill="#285cab">
+      <text x="400" y="57" font-size="19">git clone / git fetch</text>
+      <text x="400" y="141">git push</text>
+      <text x="113" y="252">git pull</text>
+      <g fill="#096d60">
+        <text x="400" y="252">git checkout</text>
+        <text x="400" y="415">git add</text>
+        <text x="687" y="252">git commit</text>
+      </g>
+    </g>
+    <g font-size="21" fill="#48586d">
+      <text x="113" y="287">抓取并整合</text>
+      <text x="400" y="287">检出分支</text>
+      <text x="687" y="287">提交暂存的更改</text>
+      <text x="400" y="475">暂存更改</text>
+    </g>
+  </g>
+</svg>

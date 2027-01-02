@@ -4,6 +4,16 @@ import {
 } from '@/lib/db/notion/normalizeBlogLinks'
 
 describe('Notion 数据库和子页面', () => {
+  it('仅对已迁移的同一 GitHub 用户同步卡片登录名', () => {
+    const user = { id: 'title', name: 'Login', values: ['wang1223440313'] }
+    const format = { uri: 'https://github.com/yann0001', attributes: [user] }
+    normalizeBlogLinks({ type: 'external_object_instance', format })
+    expect(user.values).toEqual(['yann0001'])
+    user.values = ['another']
+    normalizeBlogLinks({ type: 'external_object_instance', format })
+    expect(user.values).toEqual(['another'])
+  })
+
   it('一起迁移 GitHub 预览中的作者属性和关联索引', () => {
     const old = 'https://github.com/wang1223440313'
     const now = 'https://github.com/yann0001'

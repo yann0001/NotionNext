@@ -82,13 +82,12 @@ const NavPostList = props => {
       </div>
     )
   }
-  // 如果href
-  const href = siteConfig('GITBOOK_INDEX_PAGE') + ''
+  const href = siteConfig('GITBOOK_INDEX_PAGE', 'about', CONFIG) || 'about'
 
   const homePost = {
     id: '-1',
     title: siteConfig('DESCRIPTION'),
-    href: href.indexOf('/') !== 0 ? '/' + href : href
+    href: '/' + String(href).replace(/^\/+/, '')
   }
 
   return (

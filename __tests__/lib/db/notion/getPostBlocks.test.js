@@ -16,6 +16,65 @@ import {
 } from '@/lib/db/notion/normalizeExternalMediaBlock'
 
 describe('formatNotionBlock', () => {
+  it('keeps the new official image when a bookmark also changes its destination', () => {
+    const value = {
+      type: 'bookmark',
+      properties: {
+        link: [['https://nestjs.inode.club/fundamentals/lifecycle-events']],
+        title: [['旧文档']]
+      },
+      format: {
+        bookmark_cover: 'https://nestjs.inode.club/nest-og.png',
+        bookmark_icon: 'https://nestjs.inode.club/old.ico'
+      }
+    }
+    const result = formatNotionBlock({ card: { value } })
+    expect(result.card.value.properties.link[0][0]).toBe('https://docs.nestjs.com/fundamentals/lifecycle-events')
+    expect(result.card.value.format.bookmark_cover).toBe('https://docs.nestjs.com/assets/og-image.jpg')
+    expect(result.card.value.format.bookmark_icon).toBeUndefined()
+    expect(formatNotionBlock(result)).toEqual(result)
+  })
+
+  it('updates exact URL labels when the destination has already migrated', () => {
+    const origin = new URL(process.env.NEXT_PUBLIC_LINK || 'https://notion-next-xi-rouge.vercel.app').origin
+    const old = 'https://www.wxyaonline.top/sitemap.xml'
+    const url = origin + '/sitemap.xml'
+    const title = [
+      [old, [['a', url]]],
+      ['说明', [['a', old]]],
+      [old, [['a', 'https://example.com/']]]
+    ]
+    const value = { id: 'link', type: 'text', properties: { title } }
+    const result = formatNotionBlock({ link: { value } })
+    expect(result.link.value.properties.title).toEqual([
+      [url, [['a', url]]],
+      ['说明', [['a', url]]],
+      title[2]
+    ])
+    expect(formatNotionBlock(result)).toEqual(result)
+  })
+
+  it('uses the local cover only for the unavailable random image service', () => {
+    const origin = new URL(process.env.NEXT_PUBLIC_LINK || 'https://notion-next-xi-rouge.vercel.app').origin
+    const custom = 'https://images.unsplash.com/photo-123'
+    const page = page_cover => ({ value: { type: 'page', format: { page_cover } } })
+    const result = formatNotionBlock({
+      post: page('https://source.unsplash.com/random/720x480?t=abc'),
+      custom: page(custom)
+    })
+    expect(result.post.value.format.page_cover).toBe(origin + '/bg_image.jpg')
+    expect(result.custom.value.format.page_cover).toBe(custom)
+  })
+
+  it('preserves literal error examples and styling without dead download links', () => {
+    const url = 'https://github.com/yanyiwu/nodejieba/releases/download/v3.4.4/nodejieba-v3.4.4-node-v93-linux-x64.tar.gz'
+    const title = [[url, [['a', url], ['b']]]]
+    const value = { id: 'note', type: 'text', properties: { title } }
+    const result = formatNotionBlock({ note: { value } })
+    expect(result.note.value.properties.title).toEqual([[url, [['b']]]])
+    expect(title[0][1]).toHaveLength(2)
+  })
+
   it('updates retired blog cards and images without changing the cached block', () => {
     const old = 'https://www.wxyaonline.top'
     const origin = new URL(process.env.NEXT_PUBLIC_LINK || 'https://notion-next-xi-rouge.vercel.app').origin

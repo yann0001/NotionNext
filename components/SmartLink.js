@@ -1,6 +1,23 @@
 import Link from 'next/link'
 import { siteConfig } from '@/lib/config'
 
+// 只让显示偏好跨页生效，避免把登录回调、搜索词、Notion 分享参数等扩散到全站。
+const displayParams = ['theme', 'lite', 'mode', 'locale', 'lang']
+
+const getPersistedQuery = hasTargetParam => {
+  if (typeof window === 'undefined') return {}
+  const params = new URLSearchParams(window.location.search)
+  const preserved = {}
+  for (const key of displayParams) {
+    if (hasTargetParam(key)) continue
+    if (key === 'locale' && hasTargetParam('lang')) continue
+    if (key === 'lang' && (hasTargetParam('locale') || preserved.locale)) continue
+    const value = params.get(key)
+    if (value) preserved[key] = value
+  }
+  return preserved
+}
+
 // 过滤 <a> 标签不能识别的 props
 const filterDOMProps = props => {
   const {
@@ -34,52 +51,36 @@ const filterLinkProps = props => {
 const SmartLink = ({ href, children, ...rest }) => {
   const LINK = siteConfig('LINK')
 
-  // 获取 URL 字符串用于判断是否是外链
-  let urlString = ''
-
-  if (typeof href === 'string') {
-    urlString = href
-  } else if (
-    typeof href === 'object' &&
-    href !== null &&
-    typeof href.pathname === 'string'
-  ) {
-    urlString = href.pathname
-  }
-
-  const isExternal = urlString.startsWith('http') && !urlString.startsWith(LINK)
-
-  const getPersistedQuery = () => {
-    if (typeof window === 'undefined') return {}
-    const queryString = window.location.search?.slice(1) || ''
-    const params = new URLSearchParams(queryString)
-    const preserved = {}
-    for (const [key, value] of params.entries()) {
-      if (value !== '') preserved[key] = value
+  const urlString = typeof href === 'string' ? href : href?.pathname || ''
+  const isWebUrl = /^https?:\/\//i.test(urlString)
+  let isExternal = urlString.startsWith('//')
+  if (isWebUrl) {
+    try {
+      isExternal = new URL(urlString).origin !== new URL(LINK).origin
+    } catch {
+      isExternal = true
     }
-    return preserved
   }
 
   const mergePreservedQueryForStringHref = value => {
     if (typeof value !== 'string' || !value || value.startsWith('#')) return value
-    const preservedQuery = getPersistedQuery()
-    if (Object.keys(preservedQuery).length === 0) return value
-
-    const isAbsolute = value.startsWith('http://') || value.startsWith('https://')
-    const url = new URL(value, LINK)
-    Object.entries(preservedQuery).forEach(([key, paramValue]) => {
-      if (!url.searchParams.has(key)) {
-        url.searchParams.set(key, paramValue)
-      }
-    })
-
-    if (isAbsolute) return url.toString()
-    return `${url.pathname}${url.search}${url.hash}`
+    const hashIndex = value.indexOf('#')
+    const path = hashIndex < 0 ? value : value.slice(0, hashIndex)
+    const hash = hashIndex < 0 ? '' : value.slice(hashIndex)
+    const queryIndex = path.indexOf('?')
+    const target = new URLSearchParams(queryIndex < 0 ? '' : path.slice(queryIndex))
+    const extra = new URLSearchParams(getPersistedQuery(key => target.has(key))).toString()
+    if (!extra) return value
+    const separator = queryIndex < 0 ? '?' : /[?&]$/.test(path) ? '' : '&'
+    return `${path}${separator}${extra}${hash}`
   }
 
   const mergePreservedQueryForObjectHref = value => {
     if (!value || typeof value !== 'object') return value
-    const preservedQuery = getPersistedQuery()
+    if (typeof value.query === 'string' || value.search) return value
+    const preservedQuery = getPersistedQuery(key =>
+      Object.prototype.hasOwnProperty.call(value.query || {}, key)
+    )
     if (Object.keys(preservedQuery).length === 0) return value
     return {
       ...value,
@@ -90,19 +91,26 @@ const SmartLink = ({ href, children, ...rest }) => {
     }
   }
 
-  if (isExternal) {
-    // 对于外部链接，必须是 string 类型
-    const externalUrl =
-      typeof href === 'string' ? href : new URL(href.pathname, LINK).toString()
-
+  if (isExternal && typeof href === 'string') {
     return (
       <a
-        href={externalUrl}
+        href={href}
         target='_blank'
         rel='noopener noreferrer'
         {...filterDOMProps(rest)}>
         {children}
       </a>
+    )
+  }
+
+  // 非 HTTP 协议和对象形式的外链不参与合并。
+  const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(urlString)
+  if (isExternal || href?.host || href?.hostname || href?.protocol || (hasScheme && !isWebUrl)) {
+    const externalProps = isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {}
+    return (
+      <Link href={href} {...externalProps} {...filterLinkProps(rest)}>
+        {children}
+      </Link>
     )
   }
 

@@ -1,4 +1,5 @@
 import { pageTitle } from '@/lib/utils/pageTitle'
+import { stripTransientQueryParamsFromUrl } from '@/lib/utils/stripTransientUrlParams'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import dynamic from 'next/dynamic'
@@ -69,7 +70,9 @@ const SHARE_BG_CLASS = {
  */
 const ShareButtons = ({ post }) => {
   const router = useRouter()
-  const [shareUrl, setShareUrl] = useState(siteConfig('LINK') + router.asPath)
+  const [shareUrl, setShareUrl] = useState(() =>
+    stripTransientQueryParamsFromUrl(siteConfig('LINK') + router.asPath)
+  )
   const title = post?.title || siteConfig('TITLE')
   const image = post?.pageCover
   const tags = post.tags || []
@@ -182,8 +185,8 @@ const ShareButtons = ({ post }) => {
     )
   }
   useEffect(() => {
-    setShareUrl(window.location.href)
-  }, [])
+    setShareUrl(stripTransientQueryParamsFromUrl(window.location.href))
+  }, [router.asPath])
 
   return (
     <>

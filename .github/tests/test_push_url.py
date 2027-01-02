@@ -75,6 +75,27 @@ class SubmissionTest(unittest.TestCase):
         self.assertIn('必应错误码 7', self.output.getvalue())
         self.assertNotIn('fake-bing', self.output.getvalue())
 
+    def test_bing_only_respects_available_quota(self):
+        quota = Mock(status_code=200)
+        quota.json.return_value = {'d': {'DailyQuota': 30, 'MonthlyQuota': 12}}
+        self.get.side_effect = [self.get.return_value, quota]
+        self.post.return_value = self.bing
+        with patch.dict('os.environ', {'BAIDU_TOKEN': ''}):
+            pushUrl.main()
+        self.post.assert_called_once()
+        self.assertEqual(len(self.post.call_args.kwargs['json']['urlList']), 12)
+        self.assertIn('ssl.bing.com/', self.post.call_args.args[0])
+        self.assertFalse(self.get.call_args.kwargs['allow_redirects'])
+
+    def test_exhausted_bing_quota_does_not_post(self):
+        quota = Mock(status_code=200)
+        quota.json.return_value = {'d': {'DailyQuota': 0}}
+        self.get.side_effect = [self.get.return_value, quota]
+        with patch.dict('os.environ', {'BAIDU_TOKEN': ''}):
+            pushUrl.main()
+        self.post.assert_not_called()
+        self.assertIn('本次未发送', self.output.getvalue())
+
     def test_invalid_response_still_attempts_other_provider(self):
         self.bing.json.return_value = None
         self.post.side_effect = [self.bing, self.baidu]

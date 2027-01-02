@@ -55,6 +55,22 @@ def parse_sitemap(site):
     return list(urls)
 
 
+def bing_quota(site, api_key):
+    response = requests.get(
+        'https://ssl.bing.com/webmaster/api.svc/json/GetUrlSubmissionQuota',
+        params={'siteUrl': site, 'apikey': api_key},
+        allow_redirects=False, timeout=TIMEOUT,
+    )
+    if response.status_code != 200:
+        raise SystemExit(f'必应额度查询失败，HTTP {response.status_code}')
+    result = response.json()
+    quota = result.get('d') if isinstance(result, dict) else None
+    if not isinstance(quota, dict) or type(quota.get('DailyQuota')) is not int:
+        raise SystemExit('无法确认必应每日剩余额度')
+    limits = [quota.get(name) for name in ('DailyQuota', 'MonthlyQuota')]
+    return min([QUOTA] + [n for n in limits if type(n) is int and n >= 0])
+
+
 def push_to_bing(site, urls, api_key):
     response = requests.post(
         'https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlbatch',
@@ -117,8 +133,17 @@ def main():
         return
     if not (args.bing_api_key or args.baidu_token):
         raise SystemExit('请至少配置一种推送密钥')
-    if len(urls) > QUOTA:
-        urls = random.sample(urls, QUOTA)
+    limit = QUOTA
+    if args.bing_api_key and not args.baidu_token:
+        try:
+            limit = bing_quota(site, args.bing_api_key)
+        except (requests.RequestException, ValueError):
+            raise SystemExit('无法读取必应推送额度') from None
+        if not limit:
+            print('::warning::必应推送额度已用完，本次未发送网址')
+            return
+    if len(urls) > limit:
+        urls = random.sample(urls, limit)
 
     failed = False
     sent = False

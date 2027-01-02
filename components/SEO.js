@@ -1,3 +1,4 @@
+import bingMeta from '@/conf/bing-meta.json'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { getPwaConfig } from '@/lib/pwa'
@@ -150,6 +151,9 @@ const SEO = props => {
       )}
 
       {/* 搜索引擎验证 */}
+      {router.pathname === '/' && bingMeta[LINK] && (
+        <meta name='msvalidate.01' content={bingMeta[LINK]} />
+      )}
       {SEO_GOOGLE_SITE_VERIFICATION && (
         <meta
           name='google-site-verification'

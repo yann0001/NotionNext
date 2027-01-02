@@ -29,9 +29,10 @@ const baseSiteConfig = {
   TITLE: 'Example Blog'
 }
 
-const renderSeo = fontUrl => {
+const renderSeo = (fontUrl, link = baseSiteConfig.LINK) => {
   siteConfig.mockImplementation((key, defaultVal) => {
     if (key === 'FONT_URL') return fontUrl
+    if (key === 'LINK') return link
     return Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
       ? baseSiteConfig[key]
       : defaultVal
@@ -49,6 +50,15 @@ const renderSeo = fontUrl => {
     />
   )
 }
+
+describe('Bing site ownership', () => {
+  it('only renders the public verification tag for the configured origin', () => {
+    const { container } = renderSeo('', 'https://notion-next-xi-rouge.vercel.app/')
+    expect(container.querySelector('meta[name="msvalidate.01"]')?.content).toMatch(/^[a-f0-9]{32}$/i)
+    const other = renderSeo('', 'https://other.vercel.app')
+    expect(other.container.querySelector('meta[name="msvalidate.01"]')).toBeNull()
+  })
+})
 
 describe('SEO structured data', () => {
   const siteInfo = {

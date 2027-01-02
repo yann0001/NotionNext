@@ -1,6 +1,7 @@
 import argparse
 import os
 import random
+import time
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -12,16 +13,46 @@ QUOTA = 100
 TIMEOUT = 30
 
 
+def read_sitemap(site):
+    # 只重试读取操作，避免重复提交。域名迁移必须显式更新 SITE_URL。
+    for attempt in range(3):
+        try:
+            response = requests.get(f'{site}/sitemap.xml', timeout=TIMEOUT,
+                                    allow_redirects=False)
+        except requests.exceptions.SSLError:
+            raise ValueError('站点地图 HTTPS 证书验证失败') from None
+        except (requests.Timeout, requests.ConnectionError):
+            error = '站点地图连接失败或超时'
+        else:
+            if response.status_code == 200:
+                return response.content
+            error = f'站点地图返回 HTTP {response.status_code}，请核对 SITE_URL'
+            if response.status_code not in (500, 502, 503, 504):
+                raise ValueError(error)
+        if attempt < 2:
+            time.sleep(2 ** attempt)
+    raise ValueError(error)
+
+
 def parse_sitemap(site):
-    response = requests.get(f"{site.rstrip('/')}/sitemap.xml", timeout=TIMEOUT)
-    response.raise_for_status()
-    root = ElementTree.fromstring(response.content)
-    # 接受带命名空间与不带命名空间的站点地图。
-    urls = [node.text.strip() for node in root.iterfind('.//{*}loc')
-            if node.text and node.text.strip()]
+    root = ElementTree.fromstring(read_sitemap(site))
+    if root.tag.split('}')[-1] != 'urlset':
+        raise ValueError('站点地图不是 urlset 文档')
+    origin = urlsplit(site)
+    urls = {}
+    for node in root.iterfind('./{*}url/{*}loc'):
+        url = (node.text or '').strip()
+        try:
+            target = urlsplit(url)
+        except ValueError:
+            raise ValueError('站点地图包含无效网址') from None
+        if (target.scheme != origin.scheme or target.netloc != origin.netloc
+                or target.fragment or '\\' in url or not url.isprintable()):
+            raise ValueError('站点地图包含无效或非本站网址，停止推送')
+        urls[requests.utils.requote_uri(url)] = None
     if not urls:
         raise ValueError("站点地图没有网址")
-    return urls
+    return list(urls)
 
 
 def push_to_bing(site, urls, api_key):
@@ -32,9 +63,14 @@ def push_to_bing(site, urls, api_key):
         allow_redirects=False, timeout=TIMEOUT,
     )
     if response.status_code != 200:
+        print(f'必应接口返回 HTTP {response.status_code}')
+        # 响应可能包含带密钥的 URL，只记录数字错误码。
+        result = response.json()
+        if isinstance(result, dict) and type(result.get('ErrorCode')) is int:
+            print(f'必应错误码 {result["ErrorCode"]}')
         return False
     result = response.json()
-    return isinstance(result, dict) and 'ErrorCode' not in result
+    return isinstance(result, dict) and 'd' in result and result['d'] is None and 'ErrorCode' not in result
 
 
 def push_to_baidu(site, urls, token):
@@ -46,6 +82,7 @@ def push_to_baidu(site, urls, token):
         allow_redirects=False, timeout=TIMEOUT,
     )
     if response.status_code != 200:
+        print(f'百度接口返回 HTTP {response.status_code}')
         return False
     result = response.json()
     return isinstance(result, dict) and bool(result.get('success'))
@@ -54,18 +91,32 @@ def push_to_baidu(site, urls, token):
 def main():
     parser = argparse.ArgumentParser(description='提交站点地图中的网址')
     parser.add_argument('--url', default=os.getenv('URL'))
+    parser.add_argument('--verify-only', action='store_true')
     parser.add_argument('--bing_api_key', default=os.getenv('BING_API_KEY'))
     parser.add_argument('--baidu_token', default=os.getenv('BAIDU_TOKEN'))
     args = parser.parse_args()
-    if not args.url or urlsplit(args.url).scheme not in ('http', 'https'):
-        raise SystemExit('请为 URL 配置完整的网站地址')
+    site = (args.url or '').strip().rstrip('/')
+    try:
+        parsed = urlsplit(site)
+        if (parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
+                or parsed.path or parsed.query or parsed.fragment or parsed.port not in (443, None)
+                or '\\' in site or any(c.isspace() for c in site)):
+            raise ValueError()
+    except ValueError:
+        raise SystemExit('请将 SITE_URL 设为生产站点的 HTTPS 根地址') from None
+    try:
+        urls = parse_sitemap(site)
+    except ElementTree.ParseError:
+        raise SystemExit('站点地图不是有效的 XML') from None
+    except requests.RequestException:
+        raise SystemExit('读取站点地图时发生网络错误') from None
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    print(f'生产站点地图校验通过，共 {len(urls)} 个同域网址')
+    if args.verify_only:
+        return
     if not (args.bing_api_key or args.baidu_token):
         raise SystemExit('请至少配置一种推送密钥')
-
-    try:
-        urls = parse_sitemap(args.url)
-    except (requests.RequestException, ElementTree.ParseError, ValueError):
-        raise SystemExit('无法读取有效的站点地图') from None
     if len(urls) > QUOTA:
         urls = random.sample(urls, QUOTA)
 
@@ -78,8 +129,8 @@ def main():
         if not credential:
             continue
         try:
-            if submit(args.url, urls, credential):
-                print(f'{name}接受了推送请求')
+            if submit(site, urls, credential):
+                print(f'{name}接受了推送请求，本次发送 {len(urls)} 个网址')
                 sent = True
                 continue
         except requests.exceptions.SSLError:

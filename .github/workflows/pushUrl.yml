@@ -7,13 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       verify_only:
-        description: '仅运行离线测试，不读取推送密钥或提交网址'
+        description: '运行测试并检查生产站点地图，不读取推送密钥或提交网址'
         type: boolean
         required: true
         default: true
 
 permissions:
   contents: read
+
+concurrency:
+  group: push-url-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   bot:
@@ -34,10 +38,15 @@ jobs:
       - run: python -m pip install requests
       - name: Test URL submission offline
         run: python -m unittest discover -s .github/tests -p test_push_url.py -v
+      - name: Check production sitemap without submitting
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only
+        env:
+          URL: ${{ vars.SITE_URL }}
+        run: python pushUrl.py --verify-only
       - name: Submit sitemap URLs
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.verify_only == 'false')
         env:
-          URL: ${{ secrets.URL }}
+          URL: ${{ vars.SITE_URL }}
           BAIDU_TOKEN: ${{ secrets.BAIDU_TOKEN }}
           BING_API_KEY: ${{ secrets.BING_API_KEY }}
         run: python pushUrl.py

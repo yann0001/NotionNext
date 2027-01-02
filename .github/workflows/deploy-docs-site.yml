@@ -24,6 +24,8 @@ concurrency:
 
 jobs:
   deploy:
+    # 独立的上游手册，不是博客前端。个人 fork 仅在明确配置后启用。
+    if: github.repository == 'notionnext-org/NotionNext' || vars.DEPLOY_DOCS_TO_CLOUDFLARE == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

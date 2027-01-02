@@ -36,6 +36,7 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile
       - run: yarn test --passWithNoTests
+      - run: node --test cloudflare/blog-edge/worker.test.mjs
 
   lockfile:
     name: Lockfile consistency

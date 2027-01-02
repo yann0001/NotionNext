@@ -71,3 +71,6 @@ webpack-internal:/
 
 # Local Cloudflare Worker route configuration
 /cloudflare/notion-image-proxy/wrangler.toml
+/cloudflare/blog-edge/.wrangler/
+/cloudflare/blog-edge/.dev.vars*
+/cloudflare/blog-edge/.env*

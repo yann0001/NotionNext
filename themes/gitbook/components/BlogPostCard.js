@@ -10,7 +10,7 @@ const BlogPostCard = ({ post, className }) => {
     decodeURIComponent(router.asPath.split('?')[0]) === post?.href
 
   return (
-    <SmartLink href={post?.href} passHref>
+    <SmartLink href={post?.href} passHref prefetch={false}>
       <div
         key={post.id}
         className={`${className} relative py-1.5 cursor-pointer px-1.5 rounded-md hover:bg-gray-50

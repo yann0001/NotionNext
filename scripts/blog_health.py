@@ -74,6 +74,13 @@ class Page(HTMLParser):
                 self.scripts.append(src)
 
 
+def check_font(prefix):
+    headers, font = get(prefix + '/webfonts/fa-solid-900.woff2')
+    require(headers.get_content_type() == 'font/woff2' and font.startswith(b'wOF2'),
+            '字体内容或类型不正确')
+    return headers
+
+
 def check_blog(host):
     for path in ('/', '/about'):
         headers, body = get(host + path)
@@ -85,6 +92,11 @@ def check_blog(host):
     require(page.scripts, '关于页缺少本地 Next.js 脚本')
     headers, _ = get(host + page.scripts[0])
     require('javascript' in headers.get_content_type(), '脚本类型错误')
+    prefix = host + '/vendor/fontawesome'
+    headers, css = get(prefix + '/css/all.min.css')
+    require(headers.get_content_type() == 'text/css' and b'@font-face' in css
+            and b'../webfonts/fa-solid-900.woff2' in css, '同源字体样式内容或类型不正确')
+    check_font(prefix)
     root = ElementTree.fromstring(get(host + '/sitemap.xml')[1])
     urls = [node.findtext('{*}loc') or '' for node in root.findall('{*}url')]
     require(root.tag.split('}')[-1] == 'urlset' and urls, '站点地图无有效条目')
@@ -92,15 +104,13 @@ def check_blog(host):
         parsed = urlsplit(url.strip())
         require((parsed.scheme, parsed.netloc) == ('https', urlsplit(MAIN).netloc),
                 '站点地图含非主站网址')
-    return f'首页、关于页、脚本正常，站点地图含 {len(urls)} 个主站网址'
+    return f'首页、关于页、脚本及同源图标字体正常，站点地图含 {len(urls)} 个主站网址'
 
 
 def check_assets():
     manifest = json.loads(ASSETS.read_text(encoding='utf-8'))
     prefix = manifest['cdn'] + manifest['fontPath']
-    headers, font = get(prefix + '/webfonts/fa-solid-900.woff2')
-    require(headers.get_content_type() == 'font/woff2' and font.startswith(b'wOF2'),
-            '字体内容或类型不正确')
+    headers = check_font(prefix)
     require(headers.get('Access-Control-Allow-Origin') == '*', '字体跨域配置异常')
     headers, css = get(prefix + '/css/all.min.css')
     require(headers.get_content_type() == 'text/css', '样式表类型错误')

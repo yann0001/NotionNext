@@ -37,11 +37,24 @@ test('预览缩略图使用静态站，原文链接不变', () => {
   expect(preview).toEqual({ href: original, thumbnail_url: cdn + path })
 })
 
-test('保留自定义字体配置，仅为内置字体预加载一个版本化文件', () => {
+test('保留自定义字体配置，默认从当前入口预加载实心图标', () => {
   const style = 'https://example.org/css/custom.css'
   expect(fontAssets(style)).toEqual({ style })
-  const font = fontAssets('/vendor/fontawesome/css/all.min.css')
-  expect(font.style).toMatch(/^https:\/\/yann-assets\..+\/css\/all\.min\.css$/)
-  expect(font.preload).toMatch(/fa-solid-900\.woff2$/)
+  expect(fontAssets(style, 'cdn')).toEqual({ style })
+  const local = '/vendor/fontawesome/css/all.min.css'
+  const expected = {
+    style: local,
+    preload: '/vendor/fontawesome/webfonts/fa-solid-900.woff2'
+  }
+  expect(fontAssets(local, '')).toEqual(expected)
+  expect(fontAssets(local, 'off')).toEqual(expected)
+})
+
+test('显式选择 CDN 时保留带完整性校验的版本化字体样式', () => {
+  const font = fontAssets('/vendor/fontawesome/css/all.min.css', 'cdn')
+  expect(font.style).toBe(cdn + '/fontawesome/6.4.2-1/css/all.min.css')
+  expect(font.preload).toBe(
+    cdn + '/fontawesome/6.4.2-1/webfonts/fa-solid-900.woff2'
+  )
   expect(font.integrity).toMatch(/^sha384-/)
 })

@@ -23,6 +23,7 @@ const filterDOMProps = props => {
   const {
     passHref,
     legacyBehavior,
+    prefetch,
     placeholderSrc,
     fallbackSrc,
     ...rest

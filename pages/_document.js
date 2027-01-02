@@ -21,10 +21,12 @@ const assetFallback = `
     if (item.tagName === 'IMG' && covers[item.src]) item.src = covers[item.src]
     if (item.id === 'font-awesome-css') localStyle(item)
   }, true)
-  setTimeout(function () {
-    var link = document.getElementById('font-awesome-css')
-    if (link && !link.sheet) localStyle(link)
-  }, 3000)
+  if (${Boolean(fonts.integrity)}) {
+    setTimeout(function () {
+      var link = document.getElementById('font-awesome-css')
+      if (link && !link.sheet) localStyle(link)
+    }, 3000)
+  }
 })()
 `
 
@@ -69,9 +71,6 @@ class MyDocument extends Document {
     return (
       <Html lang={BLOG.LANG}>
         <Head>
-          <link rel='preconnect' href='https://images.unsplash.com' />
-          <link rel='dns-prefetch' href='//images.unsplash.com' />
-
           <script dangerouslySetInnerHTML={{ __html: assetFallback }} />
           {/* 优先取正文用到的实心图标，其余字形按页面需要加载。 */}
           {BLOG.FONT_AWESOME && (

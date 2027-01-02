@@ -16,17 +16,32 @@ def response(value, mime='text/html', **headers):
 
 
 class HealthTest(unittest.TestCase):
-    def blog(self, host, blocked=False, site=health.MAIN):
+    def blog(self, host, blocked=False, site=health.MAIN, css=None, font=None):
         headers = {'X-Robots-Tag': 'noindex'} if blocked else {}
         homepage = f'<link rel="canonical" href="{health.MAIN}/">'
         about = (f'<link href="{health.MAIN}/about" rel="canonical">'
                  '<script src="/_next/static/chunks/build-123.js"></script>')
         sitemap = f'<urlset><url><loc>{site}/post</loc></url></urlset>'
+        css = css or response('@font-face{src:url(../webfonts/fa-solid-900.woff2)}', 'text/css')
+        font = font or response(b'wOF2', 'font/woff2')
         with patch.object(health, 'get', side_effect=[
             response(homepage, **headers), response(about, **headers),
-            response('js', 'text/javascript'), response(sitemap)
-        ]):
-            return health.check_blog(host)
+            response('js', 'text/javascript'), css, font, response(sitemap)
+        ]) as get:
+            result = health.check_blog(host)
+            get.assert_any_call(host + '/vendor/fontawesome/css/all.min.css')
+            get.assert_any_call(host + '/vendor/fontawesome/webfonts/fa-solid-900.woff2')
+            return result
+
+    def test_local_font_requires_expected_content_and_mime(self):
+        for invalid in [
+            {'css': response('body{}', 'text/css')},
+            {'css': response('@font-face{src:url(../webfonts/fa-solid-900.woff2)}')},
+            {'font': response('not a font', 'font/woff2')},
+            {'font': response(b'wOF2')},
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(health.CheckError, '字体'):
+                self.blog(health.MAIN, **invalid)
 
     def test_mirror_requires_noindex_and_main_canonical(self):
         self.blog(health.MIRROR, True)

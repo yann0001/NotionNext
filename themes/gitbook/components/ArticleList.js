@@ -21,7 +21,10 @@ export default function ArticleList({
         <ul className='space-y-3'>
           {posts.map(post => (
             <li key={post.id || post.href}>
-              <SmartLink href={post.href} className='hover:underline'>
+              <SmartLink
+                href={post.href}
+                prefetch={false}
+                className='hover:underline'>
                 {post.title}
               </SmartLink>
             </li>

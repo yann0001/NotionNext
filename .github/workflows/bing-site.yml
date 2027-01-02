@@ -1,0 +1,91 @@
+name: Bing site verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: '只操作当前 SITE_URL。首次添加后请先部署公开的验证标签，再执行 verify。'
+        type: choice
+        options: [check, register, verify]
+        default: check
+        required: true
+
+permissions: {}
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Manage the configured Bing site only
+        env:
+          URL: ${{ vars.SITE_URL }}
+          BING_API_KEY: ${{ secrets.BING_API_KEY }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          import requests
+
+          site = os.environ['URL'].rstrip('/')
+          key = os.environ['BING_API_KEY']
+          operation = os.environ['OPERATION']
+          if site != 'https://notion-next-xi-rouge.vercel.app' or not key:
+              raise SystemExit('请核对生产域名和必应配置')
+
+          def call(method, **params):
+              try:
+                  response = requests.request(
+                      'POST' if params else 'GET',
+                      'https://ssl.bing.com/webmaster/api.svc/json/' + method,
+                      params={'apikey': key}, json=params or None,
+                      allow_redirects=False, timeout=30,
+                  )
+                  data = response.json()
+              except (requests.RequestException, ValueError):
+                  raise SystemExit(f'{method} 请求异常') from None
+              if response.status_code != 200 or not isinstance(data, dict) or 'd' not in data:
+                  code = data.get('ErrorCode') if isinstance(data, dict) else None
+                  reason = code if type(code) is int else 'unknown'
+                  raise SystemExit(f'{method} HTTP {response.status_code}, code {reason}')
+              return data['d']
+
+          def lookup():
+              return next((item for item in call('GetUserSites')
+                           if item['Url'].rstrip('/') == site), None)
+
+          item = lookup()
+          if not item and operation == 'register':
+              call('AddSite', siteUrl=site)
+              print('必应已添加生产域名')
+              item = lookup()
+          if not item:
+              raise SystemExit('必应账户未登记该站点')
+          if operation == 'verify' and not item['IsVerified']:
+              if call('VerifySite', siteUrl=site) is not True:
+                  raise SystemExit('必应尚未验证站点，请核对公开验证标签')
+              item = lookup()
+          if item and item['IsVerified']:
+              print('必应已验证生产域名')
+          elif operation == 'register':
+              code = item['AuthenticationCode']
+              if not re.fullmatch(r'[a-fA-F0-9]{32}', code) or code.lower() == key.lower():
+                  raise SystemExit('必应公开验证标签格式异常')
+              # 仅导出首页需要公开的站点标记，绝不输出账户或 API 密钥。
+              Path('bing-meta.json').write_text(json.dumps({site: code}))
+              print('待发布 msvalidate.01 标签')
+          else:
+              raise SystemExit('站点尚未验证')
+          PY
+      - name: Export public homepage verification tag
+        if: inputs.operation == 'register' && hashFiles('bing-meta.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-bing-meta
+          path: bing-meta.json
+          retention-days: 1

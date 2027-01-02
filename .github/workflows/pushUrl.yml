@@ -43,10 +43,9 @@ jobs:
         env:
           URL: ${{ vars.SITE_URL }}
         run: python pushUrl.py --verify-only
-      - name: Submit sitemap URLs
+      - name: Submit sitemap URLs to Bing
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.verify_only == 'false')
         env:
           URL: ${{ vars.SITE_URL }}
-          BAIDU_TOKEN: ${{ secrets.BAIDU_TOKEN }}
           BING_API_KEY: ${{ secrets.BING_API_KEY }}
         run: python pushUrl.py

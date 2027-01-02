@@ -16,6 +16,71 @@ import {
 } from '@/lib/db/notion/normalizeExternalMediaBlock'
 
 describe('formatNotionBlock', () => {
+  it('updates retired blog cards and images without changing the cached block', () => {
+    const old = 'https://www.wxyaonline.top'
+    const origin = new URL(process.env.NEXT_PUBLIC_LINK || 'https://notion-next-xi-rouge.vercel.app').origin
+    const path = '/692e7e536453476a87751eaa62b19f06?pvs=25#view'
+    const preview = {
+      href: old + path,
+      title: 'null | wxya',
+      description: '王小扬博客',
+      icon_url: old + '/favicon.ico',
+      thumbnail_url: 'https://www.notion.so/images/cover.jpg'
+    }
+    const card = {
+      id: 'card',
+      type: 'text',
+      properties: {
+        link: [[old + path]],
+        title: [['‣', [['lm', preview]]], ['更多', [['a', '//wxyaonline.top/about']]]]
+      },
+      format: { bookmark_icon: old + '/favicon.ico' }
+    }
+    const image = {
+      id: 'image',
+      type: 'image',
+      properties: { source: [['http://WXYAONLINE.TOP/icon.png']] }
+    }
+    const result = formatNotionBlock({ card: { value: card }, image: { value: image } })
+    expect(result.card.value.properties.link[0][0]).toBe(origin + path)
+    expect(result.card.value.properties.title[0][1][0][1]).toEqual({
+      ...preview,
+      href: origin + path,
+      icon_url: origin + '/favicon.ico',
+      title: '王小扬博客'
+    })
+    expect(result.card.value.properties.title[1][1][0][1]).toBe(origin + '/about')
+    expect(result.card.value.format.bookmark_icon).toBe(origin + '/favicon.ico')
+    expect(result.image.value.properties.source[0][0]).toBe(origin + '/icon.png')
+    expect(preview.href).toBe(old + path)
+  })
+
+  it('updates callout links before generating the title and icon', () => {
+    const origin = new URL(process.env.NEXT_PUBLIC_LINK || 'https://notion-next-xi-rouge.vercel.app').origin
+    const value = {
+      id: 'note',
+      type: 'callout',
+      callout: {
+        icon: { type: 'external', external: { url: 'https://wxyaonline.top/icon.png' } },
+        rich_text: [{ plain_text: '关于', href: 'https://wxyaonline.top/about' }]
+      }
+    }
+    const note = formatNotionBlock({ note: { value } }).note.value
+    expect(note.format.page_icon).toBe(origin + '/icon.png')
+    expect(note.properties.title[0][1][0][1]).toBe(origin + '/about')
+    expect(JSON.stringify(note)).not.toContain('wxyaonline.top')
+  })
+
+  it('preserves prose and links to unrelated hosts', () => {
+    const title = [
+      ['https://www.wxyaonline.top/example'],
+      ['external', [['a', 'https://www.wxyaonline.top.example.org/test']]],
+      ['other', [['a', 'https://example.org/?url=https://wxyaonline.top/']]]
+    ]
+    const value = { id: 'text', type: 'text', properties: { title } }
+    expect(formatNotionBlock({ text: { value } }).text.value.properties.title).toEqual(title)
+  })
+
   it('detects Apple Music single-track embed URLs', () => {
     expect(
       isAppleMusicEmbedUrl(

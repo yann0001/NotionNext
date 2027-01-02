@@ -1,4 +1,8 @@
 const ORIGIN = 'https://notion-next-xi-rouge.vercel.app'
+// 只为备用站提供 Google 指定的公开文件，避免在其他部署上验证所有权。
+const GOOGLE_FILE = 'google8d937b96344b7f42.html'
+const GOOGLE_URL =
+  'https://notionnext-blog.yann-blog.workers.dev/' + GOOGLE_FILE
 
 // 只发布本站公开路由。增加自定义页面时同时更新这里和对应的测试。
 const readOnly = new Set([
@@ -63,6 +67,16 @@ export default {
     const { method } = request
     if (method !== 'GET' && method !== 'HEAD') return reject(405)
     const url = new URL(request.url)
+    if (url.href === GOOGLE_URL) {
+      const body = 'google-site-verification: ' + GOOGLE_FILE
+      return new Response(method === 'HEAD' ? null : body, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex'
+        }
+      })
+    }
     if (!publicRoute(url)) return reject(404)
 
     const target = new URL(ORIGIN)

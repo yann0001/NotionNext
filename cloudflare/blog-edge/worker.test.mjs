@@ -6,6 +6,29 @@ const entry = 'https://blog.example'
 const origin = 'https://notion-next-xi-rouge.vercel.app'
 const visit = (path, init) => worker.fetch(new Request(entry + path, init))
 
+test('仅备用站精确地址返回 Google 验证文件，全程不回源', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => new Response(null))
+  const host = 'https://notionnext-blog.yann-blog.workers.dev'
+  const file = 'google8d937b96344b7f42.html'
+  const url = host + '/' + file
+  for (const method of ['GET', 'HEAD']) {
+    const res = await worker.fetch(new Request(url, { method }))
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('X-Robots-Tag'), 'noindex')
+    assert.equal(res.headers.get('Cache-Control'), 'no-store')
+    assert.equal(
+      await res.text(),
+      method === 'HEAD' ? '' : 'google-site-verification: ' + file
+    )
+  }
+  const post = await worker.fetch(new Request(url, { method: 'POST' }))
+  assert.equal(post.status, 405)
+  for (const other of [origin + '/' + file, url + '?x', host + '/other.html']) {
+    assert.equal((await worker.fetch(new Request(other))).status, 404)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 test('公开浏览、Notion 链接、Next 数据与资源均转发到固定源站', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => new Response(null))
   for (const path of [

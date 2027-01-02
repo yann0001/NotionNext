@@ -18,6 +18,7 @@
 可用 [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) 试用并行入口。只有访问新地址的请求经过 Cloudflare。此入口固定回源到上面的 Vercel 站点，返回 `X-Robots-Tag: noindex`，不作为搜索引擎收录地址。
 
 - 只允许公开页面和资源的 GET、HEAD 请求。不转发登录凭据，不设置 Cookie，不支持登录和提交评论。
+- [备用站](https://notionnext-blog.yann-blog.workers.dev/)在 Google Search Console 中单独验证。Worker 仅在该主机的指定网址直接提供 Google 公开验证文件，后续部署请保留。更换域名或复制项目时，按新资源重新验证。站点地图和收录仍使用 Vercel 主站。
 - HTML 和动态内容不额外缓存，仅 `/_next/static/` 的静态资源沿用源站缓存策略。站外图片仍由浏览器访问原图床。
 - 新增自定义单页或语言时，同步检查 `worker.mjs` 中的公开路径及对应测试。更换源站时同时核对固定的 `ORIGIN` 和测试。
 

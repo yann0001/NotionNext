@@ -4,6 +4,22 @@ import {
 } from '@/lib/db/notion/normalizeBlogLinks'
 
 describe('Notion 数据库和子页面', () => {
+  it('一起迁移 GitHub 预览中的作者属性和关联索引', () => {
+    const old = 'https://github.com/wang1223440313'
+    const now = 'https://github.com/yann0001'
+    const format = {
+      uri: old,
+      attributes: [{ values: [old, '说明', 10] }],
+      related_external_object_uris_to_instance_ids: { [old]: 'owner' }
+    }
+    normalizeBlogLinks({ type: 'external_object_instance', format })
+    expect(format.uri).toBe(now)
+    expect(format.attributes[0].values).toEqual([now, '说明', 10])
+    expect(format.related_external_object_uris_to_instance_ids).toEqual({
+      [now]: 'owner'
+    })
+  })
+
   it.each(['page', 'table_row'])('只替换 %s 单元格中的结构化链接', type => {
     const old = 'https://github.com/wang1223440313'
     const now = 'https://github.com/yann0001'

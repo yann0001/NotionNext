@@ -1,3 +1,4 @@
+import { pageTitle } from '@/lib/utils/pageTitle'
 import bingMeta from '@/conf/bing-meta.json'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
@@ -390,7 +391,7 @@ const getSEOMeta = (props, router, locale) => {
   switch (router.route) {
     case '/':
       return {
-        title: `${siteInfo?.title} | ${siteInfo?.description}`,
+        title: pageTitle(siteInfo?.title, siteInfo?.description),
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
         slug: '',
@@ -481,7 +482,7 @@ const getSEOMeta = (props, router, locale) => {
         : post?.category
       return {
         title: post
-          ? `${post?.title} | ${siteInfo?.title}`
+          ? pageTitle(post?.title, siteInfo?.title)
           : `${siteInfo?.title} | loading`,
         description: post?.summary,
         type: post?.type,

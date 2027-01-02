@@ -1,3 +1,4 @@
+import { pageTitle } from '@/lib/utils/pageTitle'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import dynamic from 'next/dynamic'
@@ -74,10 +75,10 @@ const ShareButtons = ({ post }) => {
   const tags = post.tags || []
   const hashTags = tags.map(tag => `#${tag}`).join(',')
   const body =
-    post?.title + ' | ' + title + ' ' + shareUrl + ' ' + post?.summary
+    pageTitle(post?.title, title) + ' ' + shareUrl + ' ' + post?.summary
 
   const services = siteConfig('POSTS_SHARE_SERVICES').split(',')
-  const titleWithSiteInfo = title + ' | ' + siteConfig('TITLE')
+  const titleWithSiteInfo = pageTitle(title, siteConfig('TITLE'))
   const { locale } = useGlobal()
   const [qrCodeShow, setQrCodeShow] = useState(false)
 

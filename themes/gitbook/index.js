@@ -1,5 +1,6 @@
 'use client'
 
+import { pageTitle } from '@/lib/utils/pageTitle'
 import Comment from '@/components/Comment'
 import { AdSlot } from '@/components/GoogleAdsense'
 import Live2D from '@/components/Live2D'
@@ -311,8 +312,8 @@ const LayoutSlug = props => {
   const basePath = router.asPath.split('?')[0]
   const title =
     basePath?.indexOf(index) > 0
-      ? `${post?.title} | ${siteInfo?.description}`
-      : `${post?.title} | ${siteInfo?.title}`
+      ? pageTitle(post?.title, siteInfo?.description)
+      : pageTitle(post?.title, siteInfo?.title)
 
   const waiting404 = siteConfig('POST_WAITING_TIME_FOR_404') * 1000
   useEffect(() => {

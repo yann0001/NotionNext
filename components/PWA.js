@@ -1,3 +1,4 @@
+import { pageTitle } from '@/lib/utils/pageTitle'
 import { compressImage } from '@/lib/db/notion/mapImage'
 import { isBrowser } from '../lib/utils'
 
@@ -14,7 +15,7 @@ export function PWA(post, siteInfo) {
   // 将 manifest 数据转换为 JSON 字符串
   const manifestData = {
     id: post?.id,
-    name: post?.title + ' | ' + siteInfo.title,
+    name: pageTitle(post?.title, siteInfo.title),
     short_name: post?.title,
     description: post?.summary || siteInfo.description,
     icons: [

@@ -7,6 +7,87 @@ import {
 describe('replaceBlogLink', () => {
   it.each([
     [
+      'https://github.com/Apipost-Team/runnerGo',
+      'https://github.com/Runner-Go-Team/RunnerGo'
+    ],
+    [
+      'https://www.52im.net/thread-1243-1-1.html',
+      'https://developer.aliyun.com/article/633688'
+    ],
+    [
+      'https://www.52im.net/thread-2737-1-1.html',
+      'https://cloud.tencent.com/developer/article/1499266'
+    ],
+    [
+      'https://www.52im.net/thread-3757-1-1.html',
+      'https://cloud.tencent.com/developer/article/1908685'
+    ],
+    [
+      'https://feisky.gitbooks.io/sdn/content/sdn/',
+      'https://github.com/feiskyer/sdn-handbook/blob/master/sdn/index.md'
+    ],
+    [
+      'https://cloud.tencent.com/developer/tools/blog-entry?target=https%3A%2F%2Fmp.weixin.qq.com%2Fs%3F__biz%3DMzg2NTU3NjgxOA%3D%3D%26mid%3D2247486256%26idx%3D1%26sn%3Dfc79db31281029eda35e1ac8ce475d8e%26scene%3D21%23wechat_redirect',
+      'https://mp.weixin.qq.com/s?__biz=Mzg2NTU3NjgxOA==&mid=2247486256&idx=1&sn=fc79db31281029eda35e1ac8ce475d8e&scene=21#wechat_redirect'
+    ],
+    [
+      'https://jenkins-zh.cn/wechat/articles/2019/05/2019-05-06-jenkins-plugin-develop-within-two-days-part01/',
+      'https://github.com/jenkins-zh/wechat/blob/master/articles/2019/05/2019-05-06-jenkins-plugin-develop-within-two-days-part01.md'
+    ],
+    [
+      'https://jenkins-zh.github.io/wechat/articles/2019/05/2019-05-08-jenkins-plugin-develop-within-two-days-part02/',
+      'https://github.com/jenkins-zh/wechat/blob/master/articles/2019/05/2019-05-08-jenkins-plugin-develop-within-two-days-part02.md'
+    ],
+    [
+      'https://river106.cn/posts/3cd293f.html',
+      'https://river106.cn/archives/dyAlBqWA'
+    ],
+    [
+      'https://lq782655835.github.io/blogs/vue/vue3-design-thought.html',
+      'https://lq782655835.github.io/blogs/vue/vue3-code-1.design-thought.html'
+    ],
+    [
+      'https://lq782655835.github.io/blogs/vue/vue3-reactive.html',
+      'https://lq782655835.github.io/blogs/vue/vue3-code-2.reactive.html'
+    ],
+    [
+      'https://github.com/wang1223440313/NLP_ability',
+      'https://github.com/yann0001/NLP_ability'
+    ],
+    ['https://github.com/hiwepy', 'https://github.com/loong10k'],
+    [
+      'https://about.sourcegraph.com/blog/graphql/graphql-at-twitter',
+      'https://github.com/sourcegraph/about/blob/main/content/blogposts/graphql/graphql-at-twitter.md'
+    ],
+    [
+      'https://github.com/caoxudong/oracle_jrockit_the_definitive_guide/blob/master/chap3/3.3.md',
+      'https://github.com/chainho/oracle_jrockit_the_definitive_guide/blob/6db05a277e12b350d07d3d5d4de3a0abffda4c12/chap3/3.3.md'
+    ],
+    [
+      'https://github.com/Azure/azure-rest-api-specs/tree/main/specification/cognitiveservices/data-plane/AzureOpenAI/inference/preview',
+      'https://github.com/Azure/azure-rest-api-specs/tree/main/specification/cognitiveservices/data-plane/OpenAIInference/preview'
+    ],
+    [
+      'https://github.com/prisma/prisma/issues/1708',
+      'https://github.com/prisma/orm/issues/1708'
+    ],
+    [
+      'https://taobaofed.org/blog/2016/04/15/how-to-find-memory-leak/',
+      'https://nodejs.org/learn/diagnostics/memory/using-heap-snapshot'
+    ],
+    [
+      'https://lq782655835.github.io/blogs/js/Iteration_protocols',
+      'https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Iteration_protocols'
+    ],
+    [
+      'https://taligarsiel.com/Projects/howbrowserswork1.htm',
+      'https://web.dev/articles/howbrowserswork'
+    ],
+    [
+      'https://ustbhuangyi.github.io/vue-analysis/reactive/next-tick.html',
+      'https://ustbhuangyi.github.io/vue-analysis/v2/reactive/next-tick.html'
+    ],
+    [
       'https://github.com/XiaoMi/mone?tab=readme-ov-file',
       'https://github.com/wodiwudi/mone/blob/0dd694fb684fb3ddcf4892f1458c86612a12892e/README.md'
     ],
@@ -65,6 +146,33 @@ describe('replaceBlogLink', () => {
   })
 
   it.each([
+    ['https://higress.io/plugin/', 'higress.io'],
+    [
+      'https://nodejs.cn/api/cli/max_old_space_size_size_in_megabytes.html',
+      'nodejs.org'
+    ],
+    ['https://www.aliyun.com/product/luban', 'luban.taobao.com'],
+    ['https://www.jenkins-zh.cn/', 'github.com'],
+    [
+      'https://cloud.tencent.com/developer/article/2312534',
+      'guangzhengli.github.io'
+    ],
+    [
+      'https://kubesphere.io/zh/docs/v3.4/quick-start/all-in-one-on-linux/',
+      'github.com'
+    ],
+    [
+      'https://kubeblocks.io/docs/release-0.7/user_docs/overview/supported-addons',
+      'github.com'
+    ],
+    [
+      'https://kubesphere.io/zh/docs/v3.4/installing-on-linux/high-availability-configurations/set-up-ha-cluster-using-keepalived-haproxy/#keepalived',
+      'github.com'
+    ],
+    [
+      'https://platform.openai.com/docs/guides/fine-tuning/fine-tuning-integrations',
+      'developers.openai.com'
+    ],
     ['https://www.typeorm.org/transactions', 'typeorm.io'],
     ['https://typeorm.bootcss.com/find-options', 'typeorm.io'],
     [
@@ -108,6 +216,13 @@ describe('replaceBlogLink', () => {
 
   it.each([
     'https://github.com/G33kzD3n/Catalogue',
+    'https://blog.nodejitsu.com/scaling-isomorphic-javascript-code/',
+    'https://link.segmentfault.com/?enc=%2FshsNtXSyclFHhXYxlzjpw%3D%3D.atIHD3AnPlwjmXSlqJk%2BSc2WtQy7BMB6tKKqCxFNqsc%3D',
+    'https://link.segmentfault.com/?enc=EjhShbl5lIEHVlFxJnV3Pw%3D%3D.uCv0ff%2FjMA%2Bnpgx5D6WcC6W6ONRVU8HVAhVFw6qoamw%3D',
+    'https://cloud.tencent.com/act/pro/promotion-cvm?from_column=20065&from=20065',
+    'https://orchestrator.md/',
+    'https://personas.md/',
+    'https://commands.md/',
     'https://5x6nfnwb-3000.asse.devtunnels.ms/',
     'https://www.cmrsilo.top/',
     'www.cmrsilo.top/',

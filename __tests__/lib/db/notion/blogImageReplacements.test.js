@@ -1,6 +1,77 @@
 import { repairBlogImages } from '@/lib/db/notion/blogImageReplacements'
 
 describe('repairBlogImages', () => {
+  it('uses the last verified revision for the original TypeScript illustrations only', () => {
+    const folder = 'resume/my-project/AIgongkong/'
+    const old =
+      'https://fastly.jsdelivr.net/gh/xiangshu233/blogAssets/' + folder
+    const raw =
+      'https://raw.githubusercontent.com/xiangshu233/blogAssets/b6113354475701d3cddc697bf475979b7f3282c6/' +
+      folder
+    for (const name of [
+      '202312101846296.webp',
+      '202312101726419.png',
+      'other.png'
+    ]) {
+      const source = [[old + name]]
+      repairBlogImages({ type: 'image', properties: { source } })
+      expect(source[0][0]).toBe((name === 'other.png' ? old : raw) + name)
+    }
+  })
+
+  it.each([
+    ['6c64058d-3b36-425e-9867-287de1e95059', '1460000041472493', 16],
+    ['609be081-759e-45f3-8a09-29944e933f3e', '1460000041472494', 12],
+    ['53ca99df-75ea-4bb9-b2f2-5342228b0525', '1460000041472495', 11]
+  ])(
+    'links the missing screenshot in %s to the correct Node.js version',
+    (id, file, version) => {
+      const url = 'https://segmentfault.com/img/remote/' + file
+      const block = { id, type: 'image', properties: { source: [[url]] } }
+      repairBlogImages(block)
+      repairBlogImages(block)
+      expect(block.type).toBe('text')
+      expect(block.properties.source).toBeUndefined()
+      expect(block.properties.title[0][0]).toContain('原截图已失效')
+      expect(block.properties.title[1][1]).toEqual([
+        [
+          'a',
+          `https://nodejs.org/docs/latest-v${version}.x/api/buffer.html#buffer_buffer_constants_max_length`
+        ]
+      ])
+      const changed = {
+        id,
+        type: 'image',
+        properties: { source: [[url + '?version=2']] }
+      }
+      repairBlogImages(changed)
+      expect(changed.type).toBe('image')
+    }
+  )
+
+  it.each([
+    ['mvc', 'bg2015020105'],
+    ['mvp', 'bg2015020109'],
+    ['mvvm', 'bg2015020110']
+  ])(
+    'restores the corresponding %s diagram without changing other image sources',
+    (name, file) => {
+      const original =
+        'https://blog.nodejitsu.com/content/images/2014/Feb/' + name + '.png'
+      const thumbnail = 'https://example.org/thumb.png'
+      const image = {
+        type: 'image',
+        properties: { source: [[original]] },
+        format: { display_source: thumbnail }
+      }
+      repairBlogImages(image)
+      expect(image.properties.source[0][0]).toBe(
+        'https://www.ruanyifeng.com/blogimg/asset/2015/' + file + '.png'
+      )
+      expect(image.format.display_source).toBe(thumbnail)
+    }
+  )
+
   it('restores only the exact missing URL diagram and preserves its caption', () => {
     const original = 'https://s3.mdedit.online/blog/image-20200412171942421.png'
     const image = {

@@ -106,7 +106,8 @@ describe('formatNotionBlock', () => {
       ...preview,
       href: origin + path,
       icon_url: origin + '/favicon.ico',
-      title: '王小扬博客'
+      title: 'Yann',
+      description: 'Yann'
     })
     expect(result.card.value.properties.title[1][1][0][1]).toBe(origin + '/about')
     expect(result.card.value.format.bookmark_icon).toBe(origin + '/favicon.ico')

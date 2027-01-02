@@ -1,0 +1,59 @@
+name: Sync blog reader to GitHub Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 北京时间每天 07:23 和 19:23，仅同步阅读版清单中的文章。
+    - cron: '23 11,23 * * *'
+
+permissions: {}
+
+concurrency:
+  group: blog-reader-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'yann0001/NotionNext' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: reader
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /reader/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - name: Check Pages output
+        run: |
+          test -s dist/index.html
+          test -z "$(find dist ! -type f ! -type d -print -quit)"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: reader/dist
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

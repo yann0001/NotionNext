@@ -1,0 +1,12 @@
+{
+  "cdn": "https://yann-assets.yann-blog.workers.dev",
+  "fontPath": "/fontawesome/6.4.2-1",
+  "cssIntegrity": "sha384-vuqtgqVEr34KzE11Uv2w/kEgcngzYPIEmVWlErUCEZLmjV1+Lgo6dtsPajxxqC8a",
+  "notion": "https://www.notion.so",
+  "covers": {
+    "gradients_8.png": "9d3b38d7cbf9e6e42d3cb45cd3e91a1d1d302d20f8d5d544116f14ed168bbcb3",
+    "nasa_buzz_aldrin_on_the_moon.jpg": "33c489cf276ca2e590f5e2f683e9d3c8166a82a31ab68cd9328641a2971e3566",
+    "nasa_fingerprints_of_water_on_the_sand.jpg": "7fa5d81b3b70274c7430a487c80761d1a447dd7cf40dbbfc5338ef7fe92ee38f",
+    "woodcuts_9.jpg": "ab143b7bb97498f8157f1eccb43378e63b74a363575341c7f6d52b2c2e74e02c"
+  }
+}

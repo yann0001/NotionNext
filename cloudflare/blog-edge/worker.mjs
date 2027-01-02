@@ -4,6 +4,66 @@ const GOOGLE_FILE = 'google8d937b96344b7f42.html'
 const GOOGLE_URL =
   'https://notionnext-blog.yann-blog.workers.dev/' + GOOGLE_FILE
 
+// 仅匹配 public/ 内固定的文件。不要将可读路径整段加入缓存。
+const localAssets = new Map([
+  ['/vendor/fontawesome/css/all.min.css', 'text/css'],
+  ['/vendor/fontawesome/webfonts/fa-brands-400.woff2', 'font/woff2'],
+  ['/vendor/fontawesome/webfonts/fa-regular-400.woff2', 'font/woff2'],
+  ['/vendor/fontawesome/webfonts/fa-solid-900.woff2', 'font/woff2'],
+  ['/vendor/fontawesome/webfonts/fa-v4compatibility.woff2', 'font/woff2'],
+  ['/bg_image.jpg', 'image/jpeg'],
+  ['/favicon.ico', 'image/vnd.microsoft.icon'],
+  ['/favicon.png', 'image/png'],
+  ['/favicon.svg', 'image/svg+xml'],
+  ['/avatar.png', 'image/png'],
+  ['/avatar.svg', 'image/svg+xml'],
+  ['/icon-192.png', 'image/png'],
+  ['/icon-192-maskable.png', 'image/png'],
+  ['/icon-512.png', 'image/png'],
+  ['/icon-512-maskable.png', 'image/png']
+])
+
+function assetType(url, headers) {
+  if (url.search || url.hash) return
+  const type = localAssets.get(url.pathname)
+  if (!type) return
+  for (const key of [
+    'authorization',
+    'cookie',
+    'range',
+    'if-none-match',
+    'if-modified-since'
+  ]) {
+    if (headers.has(key)) return
+  }
+  return type
+}
+
+function publicResponse(response, type) {
+  const { headers } = response
+  const mime = headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+  if (
+    response.status !== 200 ||
+    mime !== type ||
+    headers.has('Set-Cookie') ||
+    headers.has('Location') ||
+    headers.has('Content-Range')
+  ) {
+    return false
+  }
+  if (!/^(accept-encoding)?$/i.test(headers.get('Vary') || '')) return false
+  for (const key of [
+    'Cache-Control',
+    'CDN-Cache-Control',
+    'Cloudflare-CDN-Cache-Control'
+  ]) {
+    if (/\b(private|no-store|no-cache)\b/i.test(headers.get(key) || '')) {
+      return false
+    }
+  }
+  return /\bpublic\b/i.test(headers.get('Cache-Control') || '')
+}
+
 // 只发布本站公开路由。增加自定义页面时同时更新这里和对应的测试。
 const readOnly = new Set([
   '/feed',
@@ -63,7 +123,7 @@ function reject(status) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, _env, ctx) {
     const { method } = request
     if (method !== 'GET' && method !== 'HEAD') return reject(405)
     const url = new URL(request.url)
@@ -93,8 +153,32 @@ export default {
       if (value) headers.set(key, value)
     }
     const isStatic = target.pathname.startsWith('/_next/static/')
+    const type = assetType(url, request.headers)
+    const isImage = type?.startsWith('image/')
     const options = { method, headers, redirect: 'manual' }
-    if (!isStatic) options.cache = 'no-store'
+    if (type && !isImage) {
+      // 字体与样式遵循源站的公开缓存头，禁止缓存非 200 响应。
+      options.cf = { cacheTtlByStatus: { '201-599': -1 } }
+    } else if (!isStatic) {
+      options.cache = 'no-store'
+    }
+
+    // 可变图片先检查响应再写入，避免强制缓存非公开内容。
+    let cache
+    if (isImage) {
+      try {
+        cache = globalThis.caches?.default
+        const hit = await cache?.match(url.href)
+        if (hit && publicResponse(hit, type)) {
+          const result = new Response(method === 'HEAD' ? null : hit.body, hit)
+          result.headers.set('X-Robots-Tag', 'noindex')
+          result.headers.set('X-Blog-Cache', 'HIT')
+          return result
+        }
+      } catch {
+        cache = undefined
+      }
+    }
 
     try {
       const upstream = await fetch(target, options)
@@ -107,8 +191,13 @@ export default {
         out.set('Location', next.pathname + next.search + next.hash)
       }
 
-      // 仅允许有版本号的 Next 静态资源沿用源站的缓存策略。
-      if (
+      const store = type && publicResponse(upstream, type)
+      if (store) {
+        out.set(
+          'Cache-Control',
+          isImage ? 'public, max-age=3600' : 'public, max-age=86400'
+        )
+      } else if (
         !isStatic ||
         !upstream.ok ||
         out.has('Set-Cookie') ||
@@ -120,6 +209,14 @@ export default {
       }
       out.delete('Set-Cookie')
       out.set('X-Robots-Tag', 'noindex')
+      if (store && isImage && method === 'GET' && cache && ctx?.waitUntil) {
+        try {
+          ctx.waitUntil(cache.put(url.href, response.clone()).catch(() => {}))
+          out.set('X-Blog-Cache', 'MISS')
+        } catch {
+          out.set('X-Blog-Cache', 'BYPASS')
+        }
+      }
       return response
     } catch {
       return reject(502)

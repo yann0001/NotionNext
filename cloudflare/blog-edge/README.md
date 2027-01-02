@@ -19,7 +19,9 @@
 
 - 只允许公开页面和资源的 GET、HEAD 请求。不转发登录凭据，不设置 Cookie，不支持登录和提交评论。
 - [备用站](https://notionnext-blog.yann-blog.workers.dev/)在 Google Search Console 中单独验证。Worker 仅在该主机的指定网址直接提供 Google 公开验证文件，后续部署请保留。更换域名或复制项目时，按新资源重新验证。站点地图和收录仍使用 Vercel 主站。
-- HTML 和动态内容不额外缓存，仅 `/_next/static/` 的静态资源沿用源站缓存策略。站外图片仍由浏览器访问原图床。
+- 版本化的 `/_next/static/` 沿用源站缓存策略。列入 `localAssets` 的 Font Awesome 字体和样式通过 [fetch](https://developers.cloudflare.com/workers/runtime-apis/request/) 沿用源站的边缘缓存，浏览器可缓存 1 天。内置封面、头像和图标通过 [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) 在当前节点及浏览器缓存 1 小时。同一网址更新内容时注意缓存有效期。
+- 新增缓存仅适用于不带查询参数、凭据、分段或条件头的固定文件。仅将公开、类型相符的完整 200 图片响应写入缓存。HTML、接口、Google 验证文件和其他动态内容仍返回 `no-store`。
+- 验证时对备用站的 `/bg_image.jpg` 和 `/favicon.ico` 各发两次 GET，查看 `X-Blog-Cache`。首次未命中时返回 `MISS`，同节点写入成功后再取应为 `HIT`。缓存读写失败仍返回原图。字体和样式查看 `CF-Cache-Status`。命中缓存可减少回源，仍计入 Worker 请求。
 - 新增自定义单页或语言时，同步检查 `worker.mjs` 中的公开路径及对应测试。更换源站时同时核对固定的 `ORIGIN` 和测试。
 
 在本目录用 Node.js 22 运行测试和本地打包检查，无需账号。

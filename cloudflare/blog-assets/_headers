@@ -1,0 +1,10 @@
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+
+/fontawesome/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/page-cover/*
+  Cache-Control: public, max-age=86400

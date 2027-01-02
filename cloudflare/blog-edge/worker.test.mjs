@@ -146,6 +146,178 @@ test('带版本的静态资源不强制缓存，保留返回码与响应体', as
   assert.equal(missing.headers.get('Cache-Control'), 'no-store')
 })
 
+test('Font Awesome 仅允许已知字体和样式沿用源站边缘缓存', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => new Response(null))
+  for (const [path, mime] of [
+    ['/vendor/fontawesome/css/all.min.css', 'text/css; charset=utf-8'],
+    ['/vendor/fontawesome/webfonts/fa-brands-400.woff2', 'font/woff2'],
+    ['/vendor/fontawesome/webfonts/fa-regular-400.woff2', 'font/woff2'],
+    ['/vendor/fontawesome/webfonts/fa-solid-900.woff2', 'font/woff2']
+  ]) {
+    const headers = {
+      'Content-Type': mime,
+      'Cache-Control': 'public, max-age=31536000, immutable'
+    }
+    fetch.mock.mockImplementationOnce(() => new Response('asset', { headers }))
+    const res = await visit(path)
+    const [, options] = fetch.mock.calls.at(-1).arguments
+    assert.deepEqual(options.cf, { cacheTtlByStatus: { '201-599': -1 } })
+    assert.equal(res.headers.get('Cache-Control'), 'public, max-age=86400')
+    assert.equal(res.headers.get('X-Robots-Tag'), 'noindex')
+  }
+})
+
+function mockEdge(t, cache) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'caches')
+  Object.defineProperty(globalThis, 'caches', {
+    configurable: true,
+    value: { default: cache }
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'caches', original)
+    else delete globalThis.caches
+  })
+  return async (path, init) => {
+    const writes = []
+    const res = await worker.fetch(
+      new Request(entry + path, init),
+      {},
+      {
+        waitUntil(promise) {
+          writes.push(promise)
+        }
+      }
+    )
+    await Promise.all(writes)
+    return res
+  }
+}
+
+test('封面和图标在节点缓存一小时，GET、HEAD 共享内容且 HEAD 不写入', async t => {
+  const items = new Map()
+  const read = mockEdge(t, {
+    match: async key => items.get(key)?.clone(),
+    put: async (key, response) => items.set(key, response)
+  })
+  const fetch = t.mock.method(
+    globalThis,
+    'fetch',
+    (url, { method }) =>
+      new Response(method === 'HEAD' ? null : url.pathname, {
+        headers: {
+          'Content-Type':
+            url.pathname === '/bg_image.jpg'
+              ? 'image/jpeg'
+              : 'image/vnd.microsoft.icon',
+          'Cache-Control': 'public, max-age=0, must-revalidate'
+        }
+      })
+  )
+  for (const path of ['/bg_image.jpg', '/favicon.ico']) {
+    await read(path, { method: 'HEAD' })
+    const first = await read(path)
+    assert.equal(first.headers.get('X-Blog-Cache'), 'MISS')
+    const second = await read(path)
+    assert.equal(second.headers.get('X-Blog-Cache'), 'HIT')
+    assert.equal(second.headers.get('Cache-Control'), 'public, max-age=3600')
+    assert.equal(second.headers.get('X-Robots-Tag'), 'noindex')
+    assert.equal(await second.text(), path)
+    const head = await read(path, { method: 'HEAD' })
+    assert.equal(head.headers.get('X-Blog-Cache'), 'HIT')
+    assert.equal(await head.text(), '')
+  }
+  assert.equal(fetch.mock.callCount(), 4)
+})
+
+test('带参数、凭据、分段、条件或未知路径的请求不使用新增缓存', async t => {
+  const cache = { match: t.mock.fn(), put: t.mock.fn() }
+  const read = mockEdge(t, cache)
+  const fetch = t.mock.method(
+    globalThis,
+    'fetch',
+    () =>
+      new Response('image', {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public' }
+      })
+  )
+  for (const [path, headers] of [
+    ['/bg_image.jpg?v=2'],
+    ['/bg_image.jpg', { Authorization: 'test' }],
+    ['/bg_image.jpg', { Cookie: 'id=test' }],
+    ['/bg_image.jpg', { Range: 'bytes=0-1' }],
+    ['/bg_image.jpg', { 'If-None-Match': '"abc"' }],
+    ['/vendor/fontawesome/css/all.min.css?preview=1'],
+    ['/unknown.jpg'],
+    ['/images/unknown.jpg'],
+    ['/article/bg_image.jpg']
+  ]) {
+    const res = await read(path, { headers })
+    assert.equal(res.headers.get('Cache-Control'), 'no-store')
+    assert.equal(fetch.mock.calls.at(-1).arguments[1].cache, 'no-store')
+  }
+  assert.equal(cache.match.mock.callCount(), 0)
+  assert.equal(cache.put.mock.callCount(), 0)
+})
+
+test('非完整成功响应、类型不符、私有内容与带 Cookie 的结果不缓存', async t => {
+  const cache = { match: async () => undefined, put: t.mock.fn() }
+  const read = mockEdge(t, cache)
+  const fetch = t.mock.method(globalThis, 'fetch', () => new Response(null))
+  for (const [status, extra] of [
+    [206],
+    [404],
+    [500],
+    [200, { 'Content-Type': 'text/html' }],
+    [200, { 'Set-Cookie': 'id=test' }],
+    [200, { 'Cache-Control': 'private' }],
+    [200, { 'Cloudflare-CDN-Cache-Control': 'no-store' }],
+    [200, { Vary: 'Cookie' }]
+  ]) {
+    const headers = {
+      'Cache-Control': 'public',
+      'Content-Type': 'image/jpeg',
+      ...extra
+    }
+    fetch.mock.mockImplementationOnce(
+      () => new Response('body', { status, headers })
+    )
+    const res = await read('/bg_image.jpg')
+    assert.equal(res.status, status)
+    assert.equal(res.headers.get('Cache-Control'), 'no-store')
+    assert.equal(res.headers.has('Set-Cookie'), false)
+  }
+  assert.equal(cache.put.mock.callCount(), 0)
+})
+
+test('节点缓存无法读写时仍返回资源', async t => {
+  const failed = async () => {
+    throw new Error('cache unavailable')
+  }
+  const cache = { match: failed, put: failed }
+  const read = mockEdge(t, cache)
+  t.mock.method(
+    globalThis,
+    'fetch',
+    () =>
+      new Response('cover', {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public' }
+      })
+  )
+  assert.equal(await (await read('/bg_image.jpg')).text(), 'cover')
+  cache.match = async () => undefined
+  assert.equal(await (await read('/bg_image.jpg')).text(), 'cover')
+  cache.match = async () =>
+    new Response('old', {
+      headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public' }
+    })
+  cache.put = () => {
+    throw new Error('cache disabled')
+  }
+  const res = await read('/bg_image.jpg')
+  assert.equal(res.headers.get('X-Blog-Cache'), 'BYPASS')
+  assert.equal(await res.text(), 'cover')
+})
+
 test('只改写同源公开重定向，拒绝跨站、私有路径与回源失败', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => {
     throw new Error('offline')
